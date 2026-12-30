@@ -8,6 +8,16 @@ version = "0.1.0"
 description = "Generalizable CLI pipeline for the preparation + MD of protein-cofactor-ligand complexes"
 readme = "README.md"
 requires-python = ">=3.10"
+license = {text = "GPL-3.0-or-later"}
+keywords = ["molecular dynamics", "AMBER", "docking", "force field", "RESP", "reproducibility"]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "License :: OSI Approved :: GNU General Public License v3 or later (GPLv3+)",
+    "Operating System :: POSIX :: Linux",
+    "Intended Audience :: Science/Research",
+    "Topic :: Scientific/Engineering :: Chemistry",
+    "Environment :: Console",
+]
 # The heavy dependencies (RDKit, Vina, Meeko, AmberTools, gemmi, openbabel,
 # pdb2pqr) are installed through environment.yml (conda). Only what pip can
 # install goes here.
@@ -18,6 +28,11 @@ dependencies = [
 [project.optional-dependencies]
 yaml = ["pyyaml"]
 test = ["pytest"]
+
+[project.urls]
+Repository = "https://github.com/glopez147/molechestra"
+Documentation = "https://github.com/glopez147/molechestra/blob/main/MANUAL.md"
+Issues = "https://github.com/glopez147/molechestra/issues"
 
 [project.scripts]
 molechestra = "molechestra.cli:main"
