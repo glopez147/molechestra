@@ -33,8 +33,8 @@ single conda env** holding the whole stack.
 published work, cite it as described in [`CITATION.cff`](CITATION.cff).
 
 **History and provenance:** molechestra was developed under the working name mdprep. This
-repository starts from a single commit exported from the private development repository (the source
-commit is named in its message). Commit hashes cited in [`ANALISIS.md`](ANALISIS.md) and
+repository starts from a single commit exported from the private development repository, and every
+later commit is exported from it too (each names its source commit in its message). Commit hashes cited in [`ANALISIS.md`](ANALISIS.md) and
 [`PROJECT.md`](PROJECT.md) refer to that private history, which is archived and available from the
 author on request; those commits do not exist here.
 

@@ -51,8 +51,26 @@ in pieces is still found (F922).
 - `manual_docx/` - generates `MANUAL.docx` from `MANUAL.md`.
 - `publish/` - builds the tree of the public repository from a commit of the development one
   (`git archive`, leaving out what `tests/publication_policy.py` marks internal) and scans it for
-  private data before the single initial commit: `export_public.sh`, `scan_export.py`, and the reviewed
-  false positives of the scan, each with its reason, in `scan_allow.txt`.
+  private data (`scan_export.py`, plus gitleaks with `gitleaks.toml` when it is installed; the reviewed
+  false positives of the scan, each with its reason, are in `scan_allow.txt`). Two steps:
+  - the first time, `export_public.sh --init "Name <email>" <commit> <new-directory>` exports,
+    scans and makes the single initial commit of the public history (nothing is pushed);
+  - after that, `sync_public.sh` brings a later commit to a clone of the public repository: it
+    exports and scans it with `export_public.sh` (the clone is not touched if the scan finds
+    anything), checks that the clone is on `main`, clean and not behind `origin/main`, and that the
+    private commit named by the clone's HEAD is an ancestor of the one being published, replaces
+    the clone's tree with the export (deletions included, modes from the private commit), commits
+    it with the given author as author and committer and a message that ends with the full hash of
+    the exported commit, checks that the committed tree is the export, and pushes only with
+    `--push` (never forced). For example, from the development repository:
+
+    ```
+    tools/publish/sync_public.sh --patterns <private-patterns-file> \
+        --author "Name <email>" --message "<summary of the change>" \
+        main <path-to-public-clone>
+    ```
+
+    `--help` lists the rest (`--allow`, `--assume-provenance`, `--no-provenance-check`).
 - `validation/` - the literature-validation campaigns of `PROJECT.md` §14.3, one subfolder each:
   `freesolv/` (hydration free energies), `metal_controls/` (MD of metal sites), `mmgbsa/`
   (MM/GBSA ranking), `nmr/` (NMR observables), `physics_integrator/` (integrator and ensemble),

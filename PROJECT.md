@@ -13,7 +13,8 @@
 > ones still left, which are concentrated in §5.25 and §5.26.
 
 > **Commit hashes** cited here refer to the private development history, up to the commit this
-> public repository was exported from (named in the message of its first commit); it is archived
+> public repository was exported from (each public commit names its source in its message,
+> `tools/publish/sync_public.sh` writes it, F926); it is archived
 > privately and available from the author on request, and those commits do not exist in this
 > repository. The originating specification (`Protocolo_pipeline_MD_generalizable.docx`) and the
 > Spanish originals (`*_ES.md`) named below stay in that private repository too.

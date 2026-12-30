@@ -9,7 +9,7 @@
 
 > **Commit hashes.** The commit hashes cited in this log (`main d5e1457`, `commit 66edd89`, ...) refer to the
 > private development history of the project, up to the commit this public repository was exported
-> from (named in the message of its first commit). That history is archived privately and is available
+> from (each public commit names its source commit in its message). That history is archived privately and is available
 > from the author on request; those commits do not exist in this repository.
 
 Code audit of `mdprep` 0.1.0 done by reading **all** the modules and
@@ -21701,3 +21701,41 @@ replaces `_build_header`, so no test checks that the real header writes `source 
 GAFF2 (the old test did not either); the metal-counterion branch of `run_water` is not exercised through the stage
 (it stays covered by `test_f218_a_counterion_inside_the_metal_cutoff_aborts_without_deleting`).
 Tests: those listed under **Fix**.
+
+### F926 (2026-12-30). The public repository was updated by hand, and one public commit names a private commit that does not exist [REPRO] — **P2**: fixed
+**What was there.** After the single initial commit (F914), `glopez147/molechestra` was updated twice by hand:
+`export_public.sh <sha> <new dir>`, a clone of the public repository, `git rm --cached` of every tracked file, the
+export copied over, `git add -A`, a commit whose second paragraph (`Exported from the private development repository
+at <sha>.`) was typed in. Public commit `e373c85` says `388a1690`; the private commit is `388a1695...`. Reproduced on
+2026-12-30: `git rev-parse --verify 388a1690^{commit}` fails in the private repository, while the hash is resolved
+from the public commit's message. Nothing checked the line, nothing checked that the clone was current, that the
+private commit was a descendant of the one published last, or that the committed tree was the export; and with
+`git rm --cached` a file deleted in the private repository stays on disk and `git add -A` puts it back (it did not
+bite: no file was deleted between the published commits).
+**Fix.** `tools/publish/sync_public.sh`: exports and scans with `export_public.sh` into a temporary directory
+(the clone is not touched if that fails), requires the clone on `main`, clean, and not behind or diverged from
+`origin/main` after a fetch, reads the provenance line of the clone's HEAD and aborts if that commit does not exist
+in the private repository or is not an ancestor of the one being published (`--assume-provenance` names the right
+one, still checked; `--no-provenance-check` skips it), replaces the tree with `git rm -r` (deletions included),
+commits with `--author` as author and committer and the full hash from `git rev-parse`, never the private messages,
+compares the committed tree (paths, blob hashes, modes) with the export and undoes the commit if they differ, and
+pushes only with `--push`, never forced. The public history is not rewritten: `e373c85` keeps its wrong hash, and
+the first run of the script on that clone needs `--assume-provenance 388a1695` (the hash `e373c85` meant).
+Tests: `test_f926_a_mistyped_provenance_hash_aborts` (fails before the script exists, like every test of the file),
+`test_f926_sync_commits_the_exact_tree_with_the_full_hash`, `test_f926_the_internal_file_never_arrives_and_deletions_do`,
+`test_f926_a_provenance_that_is_not_an_ancestor_aborts`, `test_f926_publishing_backwards_aborts`,
+`test_f926_a_head_without_trailer_needs_the_explicit_flag`, `test_f926_nothing_to_publish_makes_no_commit`,
+`test_f926_a_dirty_clone_aborts`, `test_f926_a_clone_behind_origin_aborts`, `test_f926_a_diverged_clone_aborts`,
+`test_f926_not_on_main_or_not_a_repository_aborts`, `test_f926_a_scan_hit_leaves_the_clone_untouched`,
+`test_f926_push_only_with_the_flag_and_never_forced`, `test_f926_a_tree_that_does_not_match_the_export_is_undone`.
+
+### F927 (2026-12-30). The public tree lost the exec bit of its scripts [VERIF] — **P2**: fixed
+**What was there.** The private commits have `tools/publish/export_public.sh` and `tools/publish/scan_export.py` as
+`100755`; in the public commits `d302c64` (the `--init` one) and `e373c85` every file is `100644` (checked on
+2026-12-30 with the GitHub trees API). Both were made on Windows, where `core.filemode` is false and `git add` of a
+freshly extracted file records `100644`.
+**Fix.** `export_public.sh --init` and `sync_public.sh` set the mode of each file from the private commit
+(`git update-index --chmod`), and `sync_public.sh` checks modes in its tree comparison. The next sync restores the
+two exec bits in the public repository (a mode-only change in its diff).
+Tests: `test_f927_the_initial_export_keeps_the_exec_bit`, `test_f927_the_exec_bit_comes_from_the_private_commit`
+(both fail without the fix, checked by reverting it).

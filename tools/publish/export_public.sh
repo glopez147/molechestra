@@ -110,6 +110,15 @@ if [ -n "$author" ]; then
     email="${author##*<}"; email="${email%>}"
     git -C "$out" init -q -b main
     git -C "$out" add .
+    # F927: the exec bit of the private commit (on Windows core.filemode is
+    # false and git add records every file as 100644)
+    git -C "$repo" -c core.quotepath=off ls-tree -r "$sha" \
+        | awk -F'\t' '$1 ~ /^100755 / {print $2}' \
+        | while IFS= read -r path; do
+              if [ -f "$out/$path" ]; then
+                  git -C "$out" update-index --chmod=+x -- "$path"
+              fi
+          done
     git -C "$out" -c user.name="$name" -c user.email="$email" \
         commit -q -m "Initial public release of Molechestra" \
         -m "Exported from the private development repository at $sha."
