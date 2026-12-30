@@ -1,0 +1,24 @@
+
+== PRIMARY (OPM slab spanned): 33 entries
+  results_C_mdprep_fixed: errors 0
+    angle vs OPM (deg):    n=33 median=1.51 IQR=0.73-4.17 max=79.14 <= 5: 26/33 (79 %)
+    |midplane shift| (A):  n=33 median=0.37 IQR=0.15-0.99 max=15.30
+    |thickness - OPM| (A): n=33 median=1.00 IQR=0.40-2.00 max=22.00 <= 1: 18/33 (55 %)
+  results_B_mdprep_prefix: errors 0
+    angle vs OPM (deg):    n=33 median=1.24 IQR=0.49-3.33 max=79.14 <= 5: 27/33 (82 %)
+    |midplane shift| (A):  n=33 median=0.37 IQR=0.04-0.94 max=15.30
+    |thickness - OPM| (A): n=33 median=1.20 IQR=0.40-1.80 max=22.00 <= 1: 16/33 (48 %)
+    paired with results_C_mdprep_fixed (n=33): closer to OPM results_B_mdprep_prefix 18, results_C_mdprep_fixed 12, ties 3; exact sign test p = 0.362; identical PPM3 result line 7/33
+    |angle - angle of ref| (deg): n=33 median=0.17 IQR=0.07-0.52 max=7.59 <= 5: 32/33 (97 %)
+
+== ALL entries: 36 entries
+  results_C_mdprep_fixed: errors 0
+    angle vs OPM (deg):    n=36 median=1.42 IQR=0.70-3.69 max=79.14 <= 5: 29/36 (81 %)
+    |midplane shift| (A):  n=36 median=0.31 IQR=0.06-0.96 max=15.30
+    |thickness - OPM| (A): n=36 median=1.00 IQR=0.40-2.32 max=26.90 <= 1: 19/36 (53 %)
+  results_B_mdprep_prefix: errors 0
+    angle vs OPM (deg):    n=36 median=1.21 IQR=0.48-3.08 max=79.14 <= 5: 30/36 (83 %)
+    |midplane shift| (A):  n=36 median=0.27 IQR=0.04-0.89 max=15.30
+    |thickness - OPM| (A): n=36 median=1.20 IQR=0.47-2.23 max=27.00 <= 1: 17/36 (47 %)
+    paired with results_C_mdprep_fixed (n=36): closer to OPM results_B_mdprep_prefix 20, results_C_mdprep_fixed 13, ties 3; exact sign test p = 0.296; identical PPM3 result line 7/36
+    |angle - angle of ref| (deg): n=36 median=0.18 IQR=0.08-0.54 max=7.59 <= 5: 35/36 (97 %)

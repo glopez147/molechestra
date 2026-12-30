@@ -1,0 +1,99 @@
+Remark line goes here
+MASS
+c3 12.010        0.878
+cc 12.010        0.360
+c  12.010        0.616
+o  16.000        0.434
+cd 12.010        0.360
+hc 1.008         0.135
+ha 1.008         0.135
+
+BOND
+CX-c3  228.89   1.535       same as c3-c3, penalty score=  0.0
+c3-cc  255.14   1.500
+c3-hc  345.25   1.096
+c -cc  281.78   1.469
+cc-cd  386.24   1.373
+c -o   590.60   1.219
+cc-ha  364.12   1.084
+cd-o   589.69   1.219
+c -cd  278.12   1.473
+cd-ha  364.60   1.083
+
+ANGLE
+N -CX-c3   64.950     112.780   same as c3-c3-n , penalty score=  0.0
+CX-c3-cc   60.460     112.960   same as c3-c3-cc, penalty score=  0.0
+CX-c3-hc   43.270     109.680   same as c3-c3-hc, penalty score=  0.0
+C -CX-c3   60.360     111.430   same as c -c3-c3, penalty score=  0.0
+H1-CX-c3   43.280     109.590   same as c3-c3-h1, penalty score=  0.0
+c -cc-c3   60.610     117.520
+c3-cc-cd   59.860     127.710
+cc-c3-hc   44.040     110.360
+cc-c -o    78.360     124.060
+cc-c -cc   61.690     115.940
+c -cd-cc   62.100     121.320
+cc-cd-ha   45.250     121.700
+c -cc-cd   62.200     121.320
+c -cc-ha   43.670     116.810
+cc-cd-o    78.370     136.060
+cd-cc-ha   45.300     121.400
+cd-c -o    78.310     123.710
+cd-c -cd   61.640     115.500
+c -cd-o    77.396     123.410   Calculated using  o-ca- c, penalty score= 23.5
+c -cd-ha   43.650     116.380
+hc-c3-hc   35.800     107.730
+
+DIHE
+N -CX-c3-cc   9    1.400         0.000           3.000      same as X -c3-c3-X , penalty score=  0.0
+N -CX-c3-hc   9    1.400         0.000           3.000      same as X -c3-c3-X , penalty score=  0.0
+CX-c3-cc-c    6    0.000         0.000           3.000
+CX-c3-cc-cd   1    0.157       180.000           3.000      same as c3-c3-cc-cd, penalty score=  0.0
+O -C -CX-c3   1    0.200       180.000          -2.000      same as o -c -c3-c3
+O -C -CX-c3   1    0.440       180.000          -3.000      same as o -c -c3-c3
+O -C -CX-c3   1    0.680         0.000           1.000      same as o -c -c3-c3, penalty score=  0.0
+N -C -CX-c3   1    0.000       180.000          -4.000      same as n -c -c3-c3
+N -C -CX-c3   1    0.710       180.000           2.000      same as n -c -c3-c3, penalty score=  0.0
+o -c -cc-c3   4   11.500       180.000           2.000
+cc-c -cc-c3   4   11.500       180.000           2.000
+c3-cc-cd-c    4   16.000       180.000           2.000
+c3-cc-cd-ha   4   16.000       180.000           2.000
+C -CX-c3-cc   9    1.400         0.000           3.000      same as X -c3-c3-X , penalty score=  0.0
+C -CX-c3-hc   9    1.400         0.000           3.000      same as X -c3-c3-X , penalty score=  0.0
+cc-c -cc-cd   1    2.750         0.000          -2.000
+cc-c -cc-cd   1    0.000         0.000          -3.000
+cc-c -cc-cd   1    0.000         0.000           1.000
+cc-c -cc-ha   4   11.500       180.000           2.000
+c -cc-cd-c    4   16.000       180.000           2.000
+c -cc-cd-ha   4   16.000       180.000           2.000
+c -cc-cd-o    4   16.000       180.000           2.000
+o -c -cc-cd   4   11.500       180.000           2.000
+o -c -cc-ha   4   11.500       180.000           2.000
+o -c -cd-cc   4   11.500       180.000           2.000
+cd-c -cd-cc   4   11.500       180.000           2.000
+cd-c -cd-ha   4   11.500       180.000           2.000
+o -c -cd-o    4   11.500       180.000           2.000
+cd-c -cd-o    4   11.500       180.000           2.000
+o -c -cd-ha   4   11.500       180.000           2.000
+c3-CX-N -C    1    0.100       180.000          -4.000      same as c3-c3-n -c 
+c3-CX-N -C    1    0.170         0.000          -3.000      same as c3-c3-n -c 
+c3-CX-N -C    1    1.020       180.000           1.000      same as c3-c3-n -c , penalty score=  0.0
+c3-CX-N -H    6    0.000         0.000           2.000      same as X -c3-n -X , penalty score=  0.0
+H1-CX-c3-cc   9    1.400         0.000           3.000      same as X -c3-c3-X , penalty score=  0.0
+H1-CX-c3-hc   9    1.400         0.000           3.000      same as X -c3-c3-X , penalty score=  0.0
+hc-c3-cc-c    6    0.000         0.000           3.000
+hc-c3-cc-cd   6    0.000         0.000           3.000
+ha-cc-cd-o    4   16.000       180.000           2.000
+ha-cc-cd-c    4   16.000       180.000           2.000
+
+IMPROPER
+c -c3-cc-cd        10.5          180.0         2.0          Using general improper torsional angle  X- X-cc- X, penalty score=  9.0)
+cc-cc-c -o         10.5          180.0         2.0          Using general improper torsional angle  X- X- c- o, penalty score=  6.0)
+c -cd-cc-ha        10.5          180.0         2.0          Using general improper torsional angle  X- X-cc- X, penalty score=  9.0)
+c -cc-cd-o         10.5          180.0         2.0          Using general improper torsional angle  X- X-cd- X, penalty score=  9.0)
+cd-cd-c -o         10.5          180.0         2.0          Using general improper torsional angle  X- X- c- o, penalty score=  6.0)
+c -cc-cd-ha        10.5          180.0         2.0          Using general improper torsional angle  X- X-cd- X, penalty score=  9.0)
+
+NONBON
+
+
+

@@ -1,0 +1,82 @@
+Remark line goes here
+MASS
+c3 12.010        0.878
+ns 14.010        0.530
+c  12.010        0.616
+o  16.000        0.434
+hc 1.008         0.135
+h1 1.008         0.135
+hn 1.008         0.161
+
+BOND
+CX-c3  228.89   1.535       same as c3-c3, penalty score=  0.0
+c3-c3  228.89   1.535
+c3-hc  345.25   1.096
+c3-ns  261.66   1.456
+c3-h1  344.22   1.097
+c -ns  336.07   1.380
+hn-ns  473.59   1.013
+c -o   590.60   1.219
+
+ANGLE
+N -CX-c3   64.950     112.780   same as c3-c3-n , penalty score=  0.0
+CX-c3-c3   59.870     112.630   same as c3-c3-c3, penalty score=  0.0
+CX-c3-hc   43.270     109.680   same as c3-c3-hc, penalty score=  0.0
+C -CX-c3   60.360     111.430   same as c -c3-c3, penalty score=  0.0
+H1-CX-c3   43.280     109.590   same as c3-c3-h1, penalty score=  0.0
+c3-c3-c3   59.870     112.630
+c3-c3-hc   43.270     109.680
+c3-c3-ns   65.430     111.690
+c3-c3-h1   43.280     109.590
+c -ns-c3   76.900     121.960
+c3-ns-hn   54.620     117.420
+h1-c3-ns   48.390     108.490
+ns-c -o    87.210     123.050
+c -ns-hn   57.370     117.260
+o -c -o   104.940     130.160
+hc-c3-hc   35.800     107.730
+h1-c3-h1   35.640     108.550
+
+DIHE
+N -CX-c3-c3   1    0.100         0.000           3.000      same as c3-c3-c3-n , penalty score=  0.0
+N -CX-c3-hc   9    1.400         0.000           3.000      same as X -c3-c3-X , penalty score=  0.0
+CX-c3-c3-c3   1    0.520         0.000           3.000      same as c3-c3-c3-c3, penalty score=  0.0
+CX-c3-c3-hc   1    0.130         0.000           3.000      same as c3-c3-c3-hc, penalty score=  0.0
+O -C -CX-c3   1    0.200       180.000          -2.000      same as o -c -c3-c3
+O -C -CX-c3   1    0.440       180.000          -3.000      same as o -c -c3-c3
+O -C -CX-c3   1    0.680         0.000           1.000      same as o -c -c3-c3, penalty score=  0.0
+N -C -CX-c3   1    0.000       180.000          -4.000      same as n -c -c3-c3
+N -C -CX-c3   1    0.710       180.000           2.000      same as n -c -c3-c3, penalty score=  0.0
+c3-c3-c3-c3   1    0.520         0.000           3.000
+c3-c3-c3-hc   1    0.130         0.000           3.000
+c3-c3-c3-ns   1    0.230       180.000           2.000
+c3-c3-c3-h1   9    1.400         0.000           3.000
+c3-c3-ns-c    1    1.150       180.000           1.000
+c3-c3-ns-hn   6    0.000         0.000           2.000      same as X -c3-n -X , penalty score=  0.0
+o -c -ns-c3   4   10.000       180.000           2.000      same as X -c -n -X , penalty score=  0.0
+C -CX-c3-c3   1    0.000         0.000          -3.000      same as c -c3-c3-c3
+C -CX-c3-c3   1    0.040         0.000          -2.000      same as c -c3-c3-c3
+C -CX-c3-c3   1    0.460       180.000           1.000      same as c -c3-c3-c3, penalty score=  0.0
+C -CX-c3-hc   9    1.400         0.000           3.000      same as X -c3-c3-X , penalty score=  0.0
+c3-CX-N -C    1    0.100       180.000          -4.000      same as c3-c3-n -c 
+c3-CX-N -C    1    0.170         0.000          -3.000      same as c3-c3-n -c 
+c3-CX-N -C    1    1.020       180.000           1.000      same as c3-c3-n -c , penalty score=  0.0
+c3-CX-N -H    6    0.000         0.000           2.000      same as X -c3-n -X , penalty score=  0.0
+H1-CX-c3-c3   9    1.400         0.000           3.000      same as X -c3-c3-X , penalty score=  0.0
+H1-CX-c3-hc   9    1.400         0.000           3.000      same as X -c3-c3-X , penalty score=  0.0
+hc-c3-c3-hc   1    0.120         0.000           3.000
+hc-c3-c3-ns   9    1.400         0.000           3.000
+h1-c3-c3-hc   9    1.400         0.000           3.000
+h1-c3-ns-c    1    0.000         0.000           1.000
+h1-c3-ns-hn   6    0.000         0.000           2.000      same as X -c3-n -X , penalty score=  0.0
+o -c -ns-hn   1    2.500       180.000          -2.000      same as o -c -n -hn
+o -c -ns-hn   1    2.000         0.000           1.000      same as o -c -n -hn, penalty score=  0.0
+
+IMPROPER
+c -c3-ns-hn         1.1          180.0         2.0          Same as X -X -n -hn, penalty score=  6.0 (use general term))
+ns-o -c -o          1.1          180.0         2.0          Using general improper torsional angle  X- o- c- o, penalty score=  3.0)
+
+NONBON
+
+
+

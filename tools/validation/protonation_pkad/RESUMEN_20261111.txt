@@ -1,0 +1,147 @@
+P4 - molechestra protonation against experimental pKa (PKAD-R)
+================================================================
+total PKAD-R                     1024
+Main                             778
+salvaje                          708
+sin Warning                      584
+tipo titulable                   584
+rayos X <= 2.5 A                 463
+pKa exacto (residuos unicos)     460
+pKa censurado < o >              0
+proteinas (PDB) con exactos      74
+PDB a correr (exactos+censurados) 74
+por tipo (exactos): ASP 131, GLU 140, HIS 83, LYS 65, TYR 16, CYS 25
+residuos con >1 entrada Main (promediados): 0
+
+molechestra runs: 74 PDB, 71 with separate+protonate rc=0; variants {'default': 55, 'keep-ions': 12, 'ignore-het': 7}
+Row classes (n residues): ok 425, mdprep_failure 24, disulphide 9, PKAD_numbering_mismatch 2
+Analysed (class ok): n = 425 residues from 62 proteins (of 460 in 74).
+95% CI: bootstrap over proteins, B=2000, seed 42, percentiles.
+
+(0) Mapping: molechestra state against the one implied by the PROPKA pKa (pKa > 7.4)
+  n = 410 (without Tyr); disagree 1; no PROPKA pKa 1
+    1PPO A25 CYS PROPKA 7.45 -> molechestra CYM (forced by molechestra)
+  Tyr: 14; pdb2pqr removed HH in 0; molechestra leaves them all as TYR (ff14SB has no tyrosinate).
+
+(a) molechestra state against the one expected from the experimental pKa (protonated if > 7.4)
+  type        n   TP  FN  FP  TN  agreement [CI95]       kappa [CI95]          
+  ASP       130    1   1   0 128  0.99  [0.97; 1.00]     0.66  [0.00; 1.00]
+  GLU       135    0   0   1 134  0.99  [0.98; 1.00]     0.00  [0.00; 0.00]
+  HIS        80    1  18   3  58  0.74  [0.62; 0.84]     0.00  [-0.12; 0.21]
+  LYS        52   52   0   0   0  1.00  [1.00; 1.00]     nan   [nan; nan]
+  TYR        14   14   0   0   0  1.00  [1.00; 1.00]     nan   [nan; nan]
+  CYS        14    3   0  10   1  0.29  [0.07; 0.50]     0.04  [0.00; 0.17]
+  ALL       425   71  19  14 321  0.92  [0.88; 0.95]     0.76  [0.57; 0.86]
+  (TP: exp protonated and molechestra protonated; FN: exp protonated, molechestra not; kappa nan = a single class)
+  Unambiguous (|pKa_exp - 7.4| > 1): n = 372, agreement 0.97 [0.94; 0.98]
+  variant default   : n = 302 from 46 proteins, agreement 0.94 [0.90; 0.97]
+  variant ignore-het: n =  45 from  6 proteins, agreement 0.84 [0.61; 0.98]  (HETATM discarded: haem, etc.)
+  variant keep-ions : n =  78 from 10 proteins, agreement 0.91 [0.78; 0.97]
+
+(b) RMSD(pKa PROPKA - pKa exp), the PROPKA that ran inside molechestra
+  type        n  RMSD [CI95]              mean bias  published PROPKA3
+  ASP       129  0.88  [0.74; 1.02]         0.03     -
+  GLU       135  0.92  [0.74; 1.16]         0.22     -
+  HIS        80  1.36  [1.08; 1.66]        -0.39     1.0
+  LYS        52  0.61  [0.50; 0.70]        -0.16     0.65
+  TYR        14  0.88  [0.65; 1.02]        -0.26     0.75
+  CYS        14  4.61  [3.50; 5.56]         3.71     -
+  ASP+GLU   264  0.90  [0.80; 1.02]         0.13     0.79
+  ALL       424  1.27  [1.06; 1.54]         0.10     -
+  Published: Olsson et al. 2011 JCTC 7:525 (abstract, PubMed 26596171); another data set.
+
+(c) Discrepancies with |pKa_exp - 7.4| > 1 (unambiguous) and their cause
+  n = 13 of 372. Causes: PROPKA: pKa predicted on the other side of 7.4 13
+    1EH6 A  145 CYS exp  5.30 PROPKA 10.57 molechestra CYS  | PROPKA: pKa predicted on the other side of 7.4
+    1ERT A   32 CYS exp  6.30 PROPKA  8.91 molechestra CYS  | PROPKA: pKa predicted on the other side of 7.4
+    1P5F A  106 CYS exp  5.40 PROPKA 12.28 molechestra CYS  | PROPKA: pKa predicted on the other side of 7.4
+    1PPN A   25 CYS exp  3.32 PROPKA 10.50 molechestra CYS  | PROPKA: pKa predicted on the other side of 7.4
+    1THE A   29 CYS exp  3.60 PROPKA 11.34 molechestra CYS  | PROPKA: pKa predicted on the other side of 7.4
+    1YPT A  403 CYS exp  4.67 PROPKA  7.58 molechestra CYS  | PROPKA: pKa predicted on the other side of 7.4
+    2PPT A   73 CYS exp  5.20 PROPKA  8.28 molechestra CYS  | PROPKA: pKa predicted on the other side of 7.4
+    4MA9 A   46 CYS exp  5.94 PROPKA  9.60 molechestra CYS  | PROPKA: pKa predicted on the other side of 7.4
+    1DG9 A   72 HIS exp  9.19 PROPKA  5.72 molechestra HIE  | PROPKA: pKa predicted on the other side of 7.4
+    1THE A  199 HIS exp  8.60 PROPKA  4.14 molechestra HIE  | PROPKA: pKa predicted on the other side of 7.4
+    1YPH C   57 HIS exp  6.14 PROPKA  8.35 molechestra HIP  | PROPKA: pKa predicted on the other side of 7.4
+    2LZM A   31 HIS exp  9.10 PROPKA  7.39 molechestra HID  | PROPKA: pKa predicted on the other side of 7.4
+    2TGA A   40 HIS exp  4.57 PROPKA  7.62 molechestra HIP  | PROPKA: pKa predicted on the other side of 7.4
+
+Rows not analysed:
+    1BED A30 CYS exp 5.1 -> disulphide (structure: 'CYS', molechestra: 'CYX'; 1BED variante=default rc_sep=0 rc_prot=0 2 s)
+    1DSB A30 CYS exp 3.5 -> disulphide (structure: 'CYS', molechestra: 'CYX'; 1DSB variante=default rc_sep=0 rc_prot=0 4 s)
+    1EEJ A98 CYS exp 4.35 -> disulphide (structure: 'CYS', molechestra: 'CYX'; 1EEJ variante=default rc_sep=0 rc_prot=0 5 s)
+    1HRC A18 HIS exp 2.5 -> mdprep_failure (structure: 'HIS', molechestra: ''; 1HRC variante=ignore-het rc_sep=0 rc_prot=3 2 s)
+    1HRC A33 HIS exp 6.4 -> mdprep_failure (structure: 'HIS', molechestra: ''; 1HRC variante=ignore-het rc_sep=0 rc_prot=3 2 s)
+    1HRC A67 TYR exp 11.0 -> mdprep_failure (structure: 'TYR', molechestra: ''; 1HRC variante=ignore-het rc_sep=0 rc_prot=3 2 s)
+    1HRC A79 LYS exp 9.0 -> mdprep_failure (structure: 'LYS', molechestra: ''; 1HRC variante=ignore-het rc_sep=0 rc_prot=3 2 s)
+    1KTE A22 CYS exp 3.8 -> disulphide (structure: 'CYS', molechestra: 'CYX'; 1KTE variante=default rc_sep=0 rc_prot=0 2 s)
+    1O73 A40 CYS exp 7.2 -> disulphide (structure: 'CYS', molechestra: 'CYX'; 1O73 variante=default rc_sep=0 rc_prot=0 3 s)
+    1PRW A13 LYS exp 10.09 -> mdprep_failure (structure: 'LYS', molechestra: ''; 1PRW variante=keep-ions rc_sep=0 rc_prot=3 2 s)
+    1PRW A148 LYS exp 10.0 -> mdprep_failure (structure: 'LYS', molechestra: ''; 1PRW variante=keep-ions rc_sep=0 rc_prot=3 2 s)
+    1PRW A21 LYS exp 9.88 -> mdprep_failure (structure: 'LYS', molechestra: ''; 1PRW variante=keep-ions rc_sep=0 rc_prot=3 2 s)
+    1PRW A30 LYS exp 9.84 -> mdprep_failure (structure: 'LYS', molechestra: ''; 1PRW variante=keep-ions rc_sep=0 rc_prot=3 2 s)
+    1PRW A75 LYS exp 9.29 -> mdprep_failure (structure: 'LYS', molechestra: ''; 1PRW variante=keep-ions rc_sep=0 rc_prot=3 2 s)
+    1PRW A77 LYS exp 10.23 -> mdprep_failure (structure: 'LYS', molechestra: ''; 1PRW variante=keep-ions rc_sep=0 rc_prot=3 2 s)
+    1PRW A94 LYS exp 9.65 -> mdprep_failure (structure: 'LYS', molechestra: ''; 1PRW variante=keep-ions rc_sep=0 rc_prot=3 2 s)
+    1ST9 A73 CYS exp 8.8 -> disulphide (structure: 'CYS', molechestra: 'CYX'; 1ST9 variante=default rc_sep=0 rc_prot=0 4 s)
+    1V57 A109 CYS exp 3.5 -> disulphide (structure: 'CYS', molechestra: 'CYX'; 1V57 variante=default rc_sep=0 rc_prot=0 6 s)
+    2TRX A32 CYS exp 7.1 -> disulphide (structure: 'CYS', molechestra: 'CYX'; 2TRX variante=keep-ions rc_sep=0 rc_prot=0 3 s)
+    2TRX A35 CYS exp 9.9 -> disulphide (structure: 'CYS', molechestra: 'CYX'; 2TRX variante=keep-ions rc_sep=0 rc_prot=0 3 s)
+    2ZTA A10 GLU exp 3.94 -> mdprep_failure (structure: 'GLU', molechestra: ''; 2ZTA variante=default rc_sep=0 rc_prot=3 2 s)
+    2ZTA A11 GLU exp 4.05 -> mdprep_failure (structure: 'GLU', molechestra: ''; 2ZTA variante=default rc_sep=0 rc_prot=3 2 s)
+    2ZTA A15 LYS exp 10.62 -> mdprep_failure (structure: 'LYS', molechestra: ''; 2ZTA variante=default rc_sep=0 rc_prot=3 2 s)
+    2ZTA A17 TYR exp 9.82 -> mdprep_failure (structure: 'TYR', molechestra: ''; 2ZTA variante=default rc_sep=0 rc_prot=3 2 s)
+    2ZTA A18 HIS exp 6.24 -> mdprep_failure (structure: 'HIS', molechestra: ''; 2ZTA variante=default rc_sep=0 rc_prot=3 2 s)
+    2ZTA A20 GLU exp 4.38 -> mdprep_failure (structure: 'GLU', molechestra: ''; 2ZTA variante=default rc_sep=0 rc_prot=3 2 s)
+    2ZTA A22 GLU exp 4.2 -> mdprep_failure (structure: 'GLU', molechestra: ''; 2ZTA variante=default rc_sep=0 rc_prot=3 2 s)
+    2ZTA A27 LYS exp 11.1 -> mdprep_failure (structure: 'LYS', molechestra: ''; 2ZTA variante=default rc_sep=0 rc_prot=3 2 s)
+    2ZTA A28 LYS exp 10.64 -> mdprep_failure (structure: 'LYS', molechestra: ''; 2ZTA variante=default rc_sep=0 rc_prot=3 2 s)
+    2ZTA A3 LYS exp 10.78 -> mdprep_failure (structure: 'LYS', molechestra: ''; 2ZTA variante=default rc_sep=0 rc_prot=3 2 s)
+    2ZTA A6 GLU exp 4.6 -> mdprep_failure (structure: 'GLU', molechestra: ''; 2ZTA variante=default rc_sep=0 rc_prot=3 2 s)
+    2ZTA A7 ASP exp 3.48 -> mdprep_failure (structure: 'ASP', molechestra: ''; 2ZTA variante=default rc_sep=0 rc_prot=3 2 s)
+    2ZTA A8 LYS exp 11.26 -> mdprep_failure (structure: 'LYS', molechestra: ''; 2ZTA variante=default rc_sep=0 rc_prot=3 2 s)
+    4QYT A111 CYS exp 4.6 -> PKAD_numbering_mismatch (structure: 'CSD', molechestra: 'CSD'; 4QYT variante=keep-ions rc_sep=0 rc_prot=0 9 s)
+    4XLL A104 CYS exp 5.0 -> PKAD_numbering_mismatch (structure: 'CSD', molechestra: 'CSD'; 4XLL variante=default rc_sep=0 rc_prot=0 4 s)
+
+INTERPRETATION (added by hand 2026-11-12; the numbers above are written by analyse_pkad.py)
+================================================================
+Source: PKAD-R (https://compbio.clemson.edu/pkad-r/, JSON PKAD-R-250211, md5 569ebe49...);
+the original PKAD (Pahari 2019) gives 404. molechestra from the laboratory server (without commit 7232862, which does not touch protonate).
+
+Exclusions with a criterion:
+ * mdprep_failure (24 residues, 3 PDB: 1HRC, 1PRW, 2ZTA): all three abort in pdb2pqr because of the
+   N-terminal ACE cap of the crystal -> BUG (below). They were not retried: they are excluded for not reaching protonate.
+ * disulphide (9): Cys measured in the reduced form (thioredoxin, DsbA, glutaredoxin...) but
+   the crystal is the oxidised form; molechestra makes them CYX, which is the right thing for that structure.
+ * PKAD_numbering_mismatch (2: 4QYT A111, 4XLL A104): it is not the numbering, the crystal has CSD
+   (Cys oxidised to the sulfinic acid) at that position; molechestra leaves it as a modified residue. Correct.
+
+What it says about molechestra (VERIFIED in the data):
+ * Mapping: in 410 residues (without Tyr) the final state of molechestra matches the one implied by the PROPKA
+   pKa in 409; the only different one, 1PPO Cys25, is forced by F114 (SG at 2.42 A from a crystal Hg).
+   That is: 0 mapping errors of the renaming rules (His/Asp/Glu/Lys/Cys), chains or metals.
+ * Every unambiguous discrepancy (13 of 372) is PROPKA's (pKa on the other side of 7.4), none is molechestra's.
+   8 of the 13 are catalytic/redox Cys with exp pKa 3.3-6.3 that PROPKA puts at 7.6-12.3 (Cys bias +3.7).
+ * RMSD of PROPKA: Lys 0.61 [0.50; 0.70] and Tyr 0.88 [0.65; 1.02] compatible with the published values
+   (0.65 and 0.75); Asp+Glu 0.90 [0.80; 1.02] just above 0.79; His 1.36 [1.08; 1.66] worse than
+   1.00. A different data set from Olsson 2011, so it is indicative; since the mapping check
+   gives 0 errors, the difference is not explained by molechestra (inferred).
+ * His (n = 80): agreement 0.74; 18 FN = His with exp pKa > 7.4 that stay neutral; only 3 of the
+   His discrepancies are unambiguous. It is the weak point of PROPKA, not of the renaming.
+ * Tyr: pdb2pqr deprotonated none of them (n = 14); molechestra has no tyrosinate (neither does ff14SB): if a
+   Tyr had a pKa < 7.4 it would stay protonated without a warning (it did not happen in this set).
+ * Haemoproteins (variant ignore-het, 6 proteins) run WITHOUT the haem: agreement 0.84 [0.61; 0.98]
+   against 0.94 [0.90; 0.97] of the default ones; a limitation of the test, not of molechestra.
+ * Minor: 1LNI Asp1 (N-terminal) has no PROPKA pKa read (the parser did not find it in the
+   SUMMARY; not investigated).
+
+BUG (reproduced, NOT fixed): the ACE cap of the crystal treated as a modified residue
+  Minimal repro (laboratory server, env molechestra):
+    curl -s https://files.rcsb.org/download/2ZTA.cif.gz | gunzip -c > 2ZTA.cif
+    molechestra separate -o t --structure 2ZTA.cif --no-cofactor && molechestra protonate -o t
+  separate: "residuo modificado ACE A:0 -> parametrizar ... REGLAS DE VALENCIA" (the message of the
+  day, before the translation); protonate rc=3: pdb2pqr "Residue ACE A 0 has non-integer charge:
+  -0.3369" -> ValueError. The same in 1HRC and 1PRW.
+  Cause: in molechestra/modres.py, ACE (and NME/NH2) are not in ESTANDAR nor in NO_POLIMERO, so
+  modres.detectar takes it as a modified amino acid. ff14SB has ACE/NME as caps.
+  Suggested priority P1 (any acetylated protein in the PDB is blocked).

@@ -1,0 +1,14 @@
+GaMD {etapa}: {descripcion} [{ig_note}]
+ &cntrl
+  imin=0, ntx=5, irest=1, ntpr={freq}, ntwr={freq}, ntwx={freq}, ntwe={freq},
+  ntf=2, ntc=2, ntb=2, {barostat} nscm=5000,
+  nstlim={nstlim}, t=0.0, dt={dt}, cut={cut}, temp0={temp}, {thermostat}
+  iwrap=1, nmropt=0, ioutfm=1, ig={ig},{ntwprt}
+  igamd={igamd}, iE={ie}, irest_gamd={irest_gamd},
+  ntcmd={ntcmd}, nteb={nteb}, ntave={ntave},
+  ntcmdprep={ntcmdprep}, ntebprep={ntebprep},
+  sigma0P={sigma0p}, sigma0D={sigma0d},
+ &end
+ &ewald
+  ew_type=0, skinnb={skinnb},
+ &end

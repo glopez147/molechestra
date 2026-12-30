@@ -1,0 +1,12 @@
+@<TRIPOS>MOLECULE
+SL1
+    1     0     1     0     0
+SMALL
+RESP Charge
+ 
+ 
+@<TRIPOS>ATOM
+      1 S          15.8240   17.8520   21.9210 Y2        1 SL1     -0.848046
+@<TRIPOS>BOND
+@<TRIPOS>SUBSTRUCTURE
+     1 SL1         1 TEMP              0 ****  ****    0 ROOT

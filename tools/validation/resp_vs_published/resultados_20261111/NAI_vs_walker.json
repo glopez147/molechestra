@@ -1,0 +1,336 @@
+{
+ "etiqueta": "NADH 1ZJY vs Walker NADH (unidad NAD)",
+ "mdprep": "~/AppData/Local/Temp/claude/2d16cd979fd1d370/88c3358a-b495-43b9-b368-86ee9bba9e9d/scratchpad/agD/mol2/NAI_1ZJY.mol2",
+ "pub": "~/Claude/Projects/mdprep/mdprep/cofactors/published/nad-walker/NADH.lib",
+ "unidad": "NAD",
+ "n_atomos_mdprep": 71,
+ "n_atomos_pub": 71,
+ "n_unidos": 44,
+ "rms": 0.2332912075390385,
+ "max": 0.6206489999999999,
+ "atomo_max_pub": "C12",
+ "atomo_max_mdprep": "C4D",
+ "q_total_mdprep": -2.0000010000000032,
+ "q_total_pub": -2.0000000000000018,
+ "isomorfismos": 4,
+ "permutan": [
+  "O1",
+  "O2",
+  "O8",
+  "O9"
+ ],
+ "difH": [],
+ "grupos": {
+  "fosfatos 1 (2 P)": {
+   "n": 9,
+   "mdprep": -2.241822,
+   "pub": -2.2345,
+   "delta": -0.007321999999999829,
+   "rms": 0.16709267091115104,
+   "atomos_pub": [
+    "P1",
+    "O1",
+    "O2",
+    "O3",
+    "O7",
+    "P2",
+    "O8",
+    "O9",
+    "O10"
+   ]
+  },
+  "base adenina": {
+   "n": 10,
+   "mdprep": -0.26995900000000017,
+   "pub": -0.1896000000000001,
+   "delta": -0.08035900000000007,
+   "rms": 0.2176796192584414,
+   "atomos_pub": [
+    "N1",
+    "C6",
+    "N2",
+    "C7",
+    "C8",
+    "N3",
+    "N4",
+    "C9",
+    "N5",
+    "C10"
+   ]
+  },
+  "base nicotinamida": {
+   "n": 9,
+   "mdprep": -0.04670800000000003,
+   "pub": -0.12510000000000004,
+   "delta": 0.07839200000000002,
+   "rms": 0.28059061639691374,
+   "atomos_pub": [
+    "N6",
+    "C16",
+    "C17",
+    "C18",
+    "O14",
+    "N7",
+    "C19",
+    "C20",
+    "C21"
+   ]
+  },
+  "ribosa de adenina": {
+   "n": 8,
+   "mdprep": 0.4136520000000001,
+   "pub": 0.29959999999999987,
+   "delta": 0.11405200000000021,
+   "rms": 0.196033022856482,
+   "atomos_pub": [
+    "C1",
+    "C2",
+    "O4",
+    "C3",
+    "O5",
+    "C4",
+    "O6",
+    "C5"
+   ]
+  },
+  "ribosa de nicotinamida": {
+   "n": 8,
+   "mdprep": 0.14483599999999985,
+   "pub": 0.24959999999999988,
+   "delta": -0.10476400000000002,
+   "rms": 0.2858223713501971,
+   "atomos_pub": [
+    "C11",
+    "C12",
+    "O11",
+    "C13",
+    "O12",
+    "C14",
+    "O13",
+    "C15"
+   ]
+  }
+ },
+ "por_atomo": {
+  "P1": {
+   "mdprep_nombre": "PA",
+   "mdprep": 1.194064,
+   "pub": 0.9423
+  },
+  "O1": {
+   "mdprep_nombre": "O1A",
+   "mdprep": -0.834099,
+   "pub": -0.7518
+  },
+  "O2": {
+   "mdprep_nombre": "O2A",
+   "mdprep": -0.834099,
+   "pub": -0.7518
+  },
+  "O3": {
+   "mdprep_nombre": "O5B",
+   "mdprep": -0.441877,
+   "pub": -0.3937
+  },
+  "C1": {
+   "mdprep_nombre": "C5B",
+   "mdprep": 0.098774,
+   "pub": 0.183
+  },
+  "C2": {
+   "mdprep_nombre": "C4B",
+   "mdprep": 0.576821,
+   "pub": 0.1753
+  },
+  "O4": {
+   "mdprep_nombre": "O4B",
+   "mdprep": -0.580328,
+   "pub": -0.4086
+  },
+  "C3": {
+   "mdprep_nombre": "C3B",
+   "mdprep": 0.112775,
+   "pub": 0.366
+  },
+  "O5": {
+   "mdprep_nombre": "O3B",
+   "mdprep": -0.21652300000000002,
+   "pub": -0.2573
+  },
+  "C4": {
+   "mdprep_nombre": "C2B",
+   "mdprep": 0.345445,
+   "pub": 0.18639999999999998
+  },
+  "O6": {
+   "mdprep_nombre": "O2B",
+   "mdprep": -0.299431,
+   "pub": -0.21470000000000006
+  },
+  "C5": {
+   "mdprep_nombre": "C1B",
+   "mdprep": 0.376119,
+   "pub": 0.26949999999999996
+  },
+  "N1": {
+   "mdprep_nombre": "N9A",
+   "mdprep": -0.1853,
+   "pub": 0.0037
+  },
+  "C6": {
+   "mdprep_nombre": "C8A",
+   "mdprep": 0.351485,
+   "pub": 0.2575
+  },
+  "N2": {
+   "mdprep_nombre": "N7A",
+   "mdprep": -0.56949,
+   "pub": -0.5948
+  },
+  "C7": {
+   "mdprep_nombre": "C5A",
+   "mdprep": -0.138641,
+   "pub": 0.1648
+  },
+  "C8": {
+   "mdprep_nombre": "C6A",
+   "mdprep": 0.869339,
+   "pub": 0.5586
+  },
+  "N3": {
+   "mdprep_nombre": "N6A",
+   "mdprep": -0.1734420000000001,
+   "pub": -0.02850000000000008
+  },
+  "N4": {
+   "mdprep_nombre": "N1A",
+   "mdprep": -0.870183,
+   "pub": -0.7408
+  },
+  "C9": {
+   "mdprep_nombre": "C2A",
+   "mdprep": 0.7366560000000001,
+   "pub": 0.5857
+  },
+  "N5": {
+   "mdprep_nombre": "N3A",
+   "mdprep": -0.925583,
+   "pub": -0.6834
+  },
+  "C10": {
+   "mdprep_nombre": "C4A",
+   "mdprep": 0.6352,
+   "pub": 0.2876
+  },
+  "O7": {
+   "mdprep_nombre": "O3",
+   "mdprep": -0.55606,
+   "pub": -0.3893
+  },
+  "P2": {
+   "mdprep_nombre": "PN",
+   "mdprep": 1.440301,
+   "pub": 1.0858
+  },
+  "O8": {
+   "mdprep_nombre": "O1N",
+   "mdprep": -0.857737,
+   "pub": -0.7728
+  },
+  "O9": {
+   "mdprep_nombre": "O2N",
+   "mdprep": -0.857737,
+   "pub": -0.7728
+  },
+  "O10": {
+   "mdprep_nombre": "O5D",
+   "mdprep": -0.494578,
+   "pub": -0.4304
+  },
+  "C11": {
+   "mdprep_nombre": "C5D",
+   "mdprep": -0.03451399999999999,
+   "pub": 0.23049999999999998
+  },
+  "C12": {
+   "mdprep_nombre": "C4D",
+   "mdprep": 0.7555489999999999,
+   "pub": 0.1349
+  },
+  "O11": {
+   "mdprep_nombre": "O4D",
+   "mdprep": -0.645294,
+   "pub": -0.3914
+  },
+  "C13": {
+   "mdprep_nombre": "C3D",
+   "mdprep": 0.020724,
+   "pub": 0.304
+  },
+  "O12": {
+   "mdprep_nombre": "O3D",
+   "mdprep": -0.277052,
+   "pub": -0.24450000000000005
+  },
+  "C14": {
+   "mdprep_nombre": "C2D",
+   "mdprep": 0.44492400000000004,
+   "pub": 0.246
+  },
+  "O13": {
+   "mdprep_nombre": "O2D",
+   "mdprep": -0.34160399999999996,
+   "pub": -0.23059999999999997
+  },
+  "C15": {
+   "mdprep_nombre": "C1D",
+   "mdprep": 0.222103,
+   "pub": 0.2007
+  },
+  "N6": {
+   "mdprep_nombre": "N1N",
+   "mdprep": 0.510395,
+   "pub": 0.012
+  },
+  "C16": {
+   "mdprep_nombre": "C2N",
+   "mdprep": -0.16537,
+   "pub": 0.007200000000000012
+  },
+  "C17": {
+   "mdprep_nombre": "C3N",
+   "mdprep": -0.07676,
+   "pub": -0.106
+  },
+  "C18": {
+   "mdprep_nombre": "C7N",
+   "mdprep": 0.927906,
+   "pub": 0.6516
+  },
+  "O14": {
+   "mdprep_nombre": "O7N",
+   "mdprep": -0.728391,
+   "pub": -0.6177
+  },
+  "N7": {
+   "mdprep_nombre": "N7N",
+   "mdprep": -0.15988800000000003,
+   "pub": -0.11560000000000004
+  },
+  "C19": {
+   "mdprep_nombre": "C4N",
+   "mdprep": -0.03652799999999999,
+   "pub": 0.0744
+  },
+  "C20": {
+   "mdprep_nombre": "C5N",
+   "mdprep": 0.10717199999999999,
+   "pub": -0.12709999999999996
+  },
+  "C21": {
+   "mdprep_nombre": "C6N",
+   "mdprep": -0.42524400000000007,
+   "pub": 0.0961
+  }
+ }
+}

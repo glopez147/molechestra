@@ -1,0 +1,406 @@
+{
+ "protein": {
+  "1": {
+   "resseq": 1,
+   "resname": "ALA"
+  },
+  "2": {
+   "resseq": 2,
+   "resname": "THR"
+  },
+  "3": {
+   "resseq": 3,
+   "resname": "PHE"
+  },
+  "4": {
+   "resseq": 4,
+   "resname": "LYS"
+  },
+  "5": {
+   "resseq": 5,
+   "resname": "VAL"
+  },
+  "6": {
+   "resseq": 6,
+   "resname": "THR"
+  },
+  "7": {
+   "resseq": 7,
+   "resname": "LEU"
+  },
+  "8": {
+   "resseq": 8,
+   "resname": "ILE"
+  },
+  "9": {
+   "resseq": 9,
+   "resname": "ASN"
+  },
+  "10": {
+   "resseq": 10,
+   "resname": "GLU"
+  },
+  "11": {
+   "resseq": 11,
+   "resname": "ALA"
+  },
+  "12": {
+   "resseq": 12,
+   "resname": "GLU"
+  },
+  "13": {
+   "resseq": 13,
+   "resname": "GLY"
+  },
+  "14": {
+   "resseq": 14,
+   "resname": "THR"
+  },
+  "15": {
+   "resseq": 15,
+   "resname": "LYS"
+  },
+  "16": {
+   "resseq": 16,
+   "resname": "HIE"
+  },
+  "17": {
+   "resseq": 17,
+   "resname": "GLU"
+  },
+  "18": {
+   "resseq": 18,
+   "resname": "ILE"
+  },
+  "19": {
+   "resseq": 19,
+   "resname": "GLU"
+  },
+  "20": {
+   "resseq": 20,
+   "resname": "VAL"
+  },
+  "21": {
+   "resseq": 21,
+   "resname": "PRO"
+  },
+  "22": {
+   "resseq": 22,
+   "resname": "ASP"
+  },
+  "23": {
+   "resseq": 23,
+   "resname": "ASP"
+  },
+  "24": {
+   "resseq": 24,
+   "resname": "GLU"
+  },
+  "25": {
+   "resseq": 25,
+   "resname": "TYR"
+  },
+  "26": {
+   "resseq": 26,
+   "resname": "ILE"
+  },
+  "27": {
+   "resseq": 27,
+   "resname": "LEU"
+  },
+  "28": {
+   "resseq": 28,
+   "resname": "ASP"
+  },
+  "29": {
+   "resseq": 29,
+   "resname": "ALA"
+  },
+  "30": {
+   "resseq": 30,
+   "resname": "ALA"
+  },
+  "31": {
+   "resseq": 31,
+   "resname": "GLU"
+  },
+  "32": {
+   "resseq": 32,
+   "resname": "GLU"
+  },
+  "33": {
+   "resseq": 33,
+   "resname": "GLN"
+  },
+  "34": {
+   "resseq": 34,
+   "resname": "GLY"
+  },
+  "35": {
+   "resseq": 35,
+   "resname": "TYR"
+  },
+  "36": {
+   "resseq": 36,
+   "resname": "ASP"
+  },
+  "37": {
+   "resseq": 37,
+   "resname": "LEU"
+  },
+  "38": {
+   "resseq": 38,
+   "resname": "PRO"
+  },
+  "39": {
+   "resseq": 39,
+   "resname": "PHE"
+  },
+  "40": {
+   "resseq": 40,
+   "resname": "SER"
+  },
+  "41": {
+   "resseq": 41,
+   "resname": "CYM"
+  },
+  "42": {
+   "resseq": 42,
+   "resname": "ARG"
+  },
+  "43": {
+   "resseq": 43,
+   "resname": "ALA"
+  },
+  "44": {
+   "resseq": 44,
+   "resname": "GLY"
+  },
+  "45": {
+   "resseq": 45,
+   "resname": "ALA"
+  },
+  "46": {
+   "resseq": 46,
+   "resname": "CYM"
+  },
+  "47": {
+   "resseq": 47,
+   "resname": "SER"
+  },
+  "48": {
+   "resseq": 48,
+   "resname": "THR"
+  },
+  "49": {
+   "resseq": 49,
+   "resname": "CYM"
+  },
+  "50": {
+   "resseq": 50,
+   "resname": "ALA"
+  },
+  "51": {
+   "resseq": 51,
+   "resname": "GLY"
+  },
+  "52": {
+   "resseq": 52,
+   "resname": "LYS"
+  },
+  "53": {
+   "resseq": 53,
+   "resname": "LEU"
+  },
+  "54": {
+   "resseq": 54,
+   "resname": "VAL"
+  },
+  "55": {
+   "resseq": 55,
+   "resname": "SER"
+  },
+  "56": {
+   "resseq": 56,
+   "resname": "GLY"
+  },
+  "57": {
+   "resseq": 57,
+   "resname": "THR"
+  },
+  "58": {
+   "resseq": 58,
+   "resname": "VAL"
+  },
+  "59": {
+   "resseq": 59,
+   "resname": "ASP"
+  },
+  "60": {
+   "resseq": 60,
+   "resname": "GLN"
+  },
+  "61": {
+   "resseq": 61,
+   "resname": "SER"
+  },
+  "62": {
+   "resseq": 62,
+   "resname": "ASP"
+  },
+  "63": {
+   "resseq": 63,
+   "resname": "GLN"
+  },
+  "64": {
+   "resseq": 64,
+   "resname": "SER"
+  },
+  "65": {
+   "resseq": 65,
+   "resname": "PHE"
+  },
+  "66": {
+   "resseq": 66,
+   "resname": "LEU"
+  },
+  "67": {
+   "resseq": 67,
+   "resname": "ASP"
+  },
+  "68": {
+   "resseq": 68,
+   "resname": "ASP"
+  },
+  "69": {
+   "resseq": 69,
+   "resname": "ASP"
+  },
+  "70": {
+   "resseq": 70,
+   "resname": "GLN"
+  },
+  "71": {
+   "resseq": 71,
+   "resname": "ILE"
+  },
+  "72": {
+   "resseq": 72,
+   "resname": "GLU"
+  },
+  "73": {
+   "resseq": 73,
+   "resname": "ALA"
+  },
+  "74": {
+   "resseq": 74,
+   "resname": "GLY"
+  },
+  "75": {
+   "resseq": 75,
+   "resname": "TYR"
+  },
+  "76": {
+   "resseq": 76,
+   "resname": "VAL"
+  },
+  "77": {
+   "resseq": 77,
+   "resname": "LEU"
+  },
+  "78": {
+   "resseq": 78,
+   "resname": "THR"
+  },
+  "79": {
+   "resseq": 79,
+   "resname": "CYM"
+  },
+  "80": {
+   "resseq": 80,
+   "resname": "VAL"
+  },
+  "81": {
+   "resseq": 81,
+   "resname": "ALA"
+  },
+  "82": {
+   "resseq": 82,
+   "resname": "TYR"
+  },
+  "83": {
+   "resseq": 83,
+   "resname": "PRO"
+  },
+  "84": {
+   "resseq": 84,
+   "resname": "THR"
+  },
+  "85": {
+   "resseq": 85,
+   "resname": "SER"
+  },
+  "86": {
+   "resseq": 86,
+   "resname": "ASP"
+  },
+  "87": {
+   "resseq": 87,
+   "resname": "VAL"
+  },
+  "88": {
+   "resseq": 88,
+   "resname": "VAL"
+  },
+  "89": {
+   "resseq": 89,
+   "resname": "ILE"
+  },
+  "90": {
+   "resseq": 90,
+   "resname": "GLN"
+  },
+  "91": {
+   "resseq": 91,
+   "resname": "THR"
+  },
+  "92": {
+   "resseq": 92,
+   "resname": "HIE"
+  },
+  "93": {
+   "resseq": 93,
+   "resname": "LYS"
+  },
+  "94": {
+   "resseq": 94,
+   "resname": "GLU"
+  },
+  "95": {
+   "resseq": 95,
+   "resname": "GLU"
+  },
+  "96": {
+   "resseq": 96,
+   "resname": "ASP"
+  },
+  "97": {
+   "resseq": 97,
+   "resname": "LEU"
+  },
+  "98": {
+   "resseq": 98,
+   "resname": "TYR"
+  }
+ },
+ "cluster": {
+  "99": "FE1",
+  "100": "FE2",
+  "101": "S1",
+  "102": "S2"
+ },
+ "pdb": "1CZP.pdb",
+ "chain": "A",
+ "cluster_resname": "FES",
+ "state": "ox"
+}

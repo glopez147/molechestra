@@ -1,0 +1,372 @@
+{
+ "etiqueta": "NADP+ 3BCJ vs Ryde NPD",
+ "mdprep": "mol2/NAP_3BCJ.mol2",
+ "pub": "~/Claude/Projects/mdprep/mdprep/cofactors/published/nad-ryde/nadp+.prep",
+ "unidad": "NPD",
+ "n_atomos_mdprep": 73,
+ "n_atomos_pub": 73,
+ "n_unidos": 48,
+ "rms": 0.10224018512684158,
+ "max": 0.257085,
+ "atomo_max_pub": "C'A2",
+ "atomo_max_mdprep": "C2B",
+ "q_total_mdprep": -2.9999990000000025,
+ "q_total_pub": -3.0000000000000004,
+ "isomorfismos": 24,
+ "permutan": [
+  "OA22",
+  "OA23",
+  "OA24",
+  "OPA1",
+  "OPA2",
+  "OPN1",
+  "OPN2"
+ ],
+ "difH": [],
+ "grupos": {
+  "fosfatos 1 (2 P)": {
+   "n": 9,
+   "mdprep": -2.242492,
+   "pub": -2.3856,
+   "delta": 0.14310800000000024,
+   "rms": 0.052891036667641333,
+   "atomos_pub": [
+    "O'N5",
+    "PN",
+    "OPN1",
+    "OPN2",
+    "O3P",
+    "PA",
+    "OPA1",
+    "OPA2",
+    "O'A5"
+   ]
+  },
+  "fosfato 2 (1 P)": {
+   "n": 5,
+   "mdprep": -2.1238829999999997,
+   "pub": -1.9808,
+   "delta": -0.14308299999999985,
+   "rms": 0.09869411688342936,
+   "atomos_pub": [
+    "O'A2",
+    "P'A2",
+    "OA22",
+    "OA23",
+    "OA24"
+   ]
+  },
+  "base adenina": {
+   "n": 10,
+   "mdprep": -0.22442200000000012,
+   "pub": -0.12409999999999999,
+   "delta": -0.10032200000000013,
+   "rms": 0.11091601375815847,
+   "atomos_pub": [
+    "N9A",
+    "C8A",
+    "N7A",
+    "C5A",
+    "C6A",
+    "N6A",
+    "N1A",
+    "C2A",
+    "N3A",
+    "C4A"
+   ]
+  },
+  "base nicotinamida": {
+   "n": 9,
+   "mdprep": 0.600736,
+   "pub": 0.7165000000000001,
+   "delta": -0.11576400000000009,
+   "rms": 0.08219235924207176,
+   "atomos_pub": [
+    "C6N",
+    "C5N",
+    "C4N",
+    "C3N",
+    "C7N",
+    "O7N",
+    "N7N",
+    "C2N",
+    "N1N"
+   ]
+  },
+  "ribosa de nicotinamida": {
+   "n": 8,
+   "mdprep": 0.425337,
+   "pub": 0.47630000000000006,
+   "delta": -0.050963000000000036,
+   "rms": 0.0791455198992653,
+   "atomos_pub": [
+    "C'N1",
+    "C'N2",
+    "O'N2",
+    "C'N3",
+    "O'N3",
+    "C'N4",
+    "O'N4",
+    "C'N5"
+   ]
+  },
+  "ribosa de adenina": {
+   "n": 7,
+   "mdprep": 0.5647249999999999,
+   "pub": 0.29769999999999996,
+   "delta": 0.26702499999999996,
+   "rms": 0.16644642190421,
+   "atomos_pub": [
+    "C'A5",
+    "C'A4",
+    "O'A4",
+    "C'A3",
+    "O'A3",
+    "C'A2",
+    "C'A1"
+   ]
+  }
+ },
+ "por_atomo": {
+  "C6N": {
+   "mdprep_nombre": "C6N",
+   "mdprep": 0.401999,
+   "pub": 0.2613
+  },
+  "C5N": {
+   "mdprep_nombre": "C5N",
+   "mdprep": -0.05828599999999998,
+   "pub": -0.0539
+  },
+  "C4N": {
+   "mdprep_nombre": "C4N",
+   "mdprep": 0.260515,
+   "pub": 0.2968
+  },
+  "C3N": {
+   "mdprep_nombre": "C3N",
+   "mdprep": -0.293388,
+   "pub": -0.2345
+  },
+  "C7N": {
+   "mdprep_nombre": "C7N",
+   "mdprep": 0.936678,
+   "pub": 0.8217
+  },
+  "O7N": {
+   "mdprep_nombre": "O7N",
+   "mdprep": -0.638853,
+   "pub": -0.5428
+  },
+  "N7N": {
+   "mdprep_nombre": "N7N",
+   "mdprep": -0.16041999999999984,
+   "pub": -0.10659999999999986
+  },
+  "C2N": {
+   "mdprep_nombre": "C2N",
+   "mdprep": 0.171715,
+   "pub": 0.19140000000000001
+  },
+  "N1N": {
+   "mdprep_nombre": "N1N",
+   "mdprep": -0.019224,
+   "pub": 0.0831
+  },
+  "C'N1": {
+   "mdprep_nombre": "C1D",
+   "mdprep": 0.251042,
+   "pub": 0.3995
+  },
+  "C'N2": {
+   "mdprep_nombre": "C2D",
+   "mdprep": 0.240031,
+   "pub": 0.1642
+  },
+  "O'N2": {
+   "mdprep_nombre": "O2D",
+   "mdprep": -0.25682599999999994,
+   "pub": -0.19529999999999997
+  },
+  "C'N3": {
+   "mdprep_nombre": "C3D",
+   "mdprep": 0.313505,
+   "pub": 0.2637
+  },
+  "O'N3": {
+   "mdprep_nombre": "O3D",
+   "mdprep": -0.17451900000000004,
+   "pub": -0.21650000000000003
+  },
+  "C'N4": {
+   "mdprep_nombre": "C4D",
+   "mdprep": 0.171097,
+   "pub": 0.2239
+  },
+  "O'N4": {
+   "mdprep_nombre": "O4D",
+   "mdprep": -0.405251,
+   "pub": -0.3548
+  },
+  "C'N5": {
+   "mdprep_nombre": "C5D",
+   "mdprep": 0.286258,
+   "pub": 0.1916
+  },
+  "O'N5": {
+   "mdprep_nombre": "O5D",
+   "mdprep": -0.46809,
+   "pub": -0.5661
+  },
+  "PN": {
+   "mdprep_nombre": "PN",
+   "mdprep": 1.363611,
+   "pub": 1.3729
+  },
+  "OPN1": {
+   "mdprep_nombre": "O1N",
+   "mdprep": -0.851516,
+   "pub": -0.8558
+  },
+  "OPN2": {
+   "mdprep_nombre": "O2N",
+   "mdprep": -0.851516,
+   "pub": -0.8558
+  },
+  "O3P": {
+   "mdprep_nombre": "O3",
+   "mdprep": -0.598228,
+   "pub": -0.576
+  },
+  "PA": {
+   "mdprep_nombre": "PA",
+   "mdprep": 1.388608,
+   "pub": 1.3729
+  },
+  "OPA1": {
+   "mdprep_nombre": "O1A",
+   "mdprep": -0.886302,
+   "pub": -0.8558
+  },
+  "OPA2": {
+   "mdprep_nombre": "O2A",
+   "mdprep": -0.886302,
+   "pub": -0.8558
+  },
+  "O'A5": {
+   "mdprep_nombre": "O5B",
+   "mdprep": -0.452757,
+   "pub": -0.5661
+  },
+  "C'A5": {
+   "mdprep_nombre": "C5B",
+   "mdprep": 0.22031399999999998,
+   "pub": 0.1916
+  },
+  "C'A4": {
+   "mdprep_nombre": "C4B",
+   "mdprep": 0.112077,
+   "pub": 0.2239
+  },
+  "O'A4": {
+   "mdprep_nombre": "O4B",
+   "mdprep": -0.531501,
+   "pub": -0.3548
+  },
+  "C'A3": {
+   "mdprep_nombre": "C3B",
+   "mdprep": 0.436624,
+   "pub": 0.2637
+  },
+  "O'A3": {
+   "mdprep_nombre": "O3B",
+   "mdprep": -0.324125,
+   "pub": -0.21650000000000003
+  },
+  "C'A2": {
+   "mdprep_nombre": "C2B",
+   "mdprep": 0.206785,
+   "pub": -0.050299999999999984
+  },
+  "O'A2": {
+   "mdprep_nombre": "O2B",
+   "mdprep": -0.633624,
+   "pub": -0.5828
+  },
+  "P'A2": {
+   "mdprep_nombre": "P2B",
+   "mdprep": 1.455777,
+   "pub": 1.2972
+  },
+  "OA22": {
+   "mdprep_nombre": "O1X",
+   "mdprep": -0.982012,
+   "pub": -0.8984
+  },
+  "OA23": {
+   "mdprep_nombre": "O2X",
+   "mdprep": -0.982012,
+   "pub": -0.8984
+  },
+  "OA24": {
+   "mdprep_nombre": "O3X",
+   "mdprep": -0.982012,
+   "pub": -0.8984
+  },
+  "C'A1": {
+   "mdprep_nombre": "C1B",
+   "mdprep": 0.444551,
+   "pub": 0.24009999999999998
+  },
+  "N9A": {
+   "mdprep_nombre": "N9A",
+   "mdprep": -0.106198,
+   "pub": -0.0251
+  },
+  "C8A": {
+   "mdprep_nombre": "C8A",
+   "mdprep": 0.438312,
+   "pub": 0.3559
+  },
+  "N7A": {
+   "mdprep_nombre": "N7A",
+   "mdprep": -0.634078,
+   "pub": -0.6073
+  },
+  "C5A": {
+   "mdprep_nombre": "C5A",
+   "mdprep": -0.067577,
+   "pub": 0.0515
+  },
+  "C6A": {
+   "mdprep_nombre": "C6A",
+   "mdprep": 0.845351,
+   "pub": 0.7009
+  },
+  "N6A": {
+   "mdprep_nombre": "N6A",
+   "mdprep": -0.17413099999999998,
+   "pub": -0.07890000000000008
+  },
+  "N1A": {
+   "mdprep_nombre": "N1A",
+   "mdprep": -0.910834,
+   "pub": -0.7615
+  },
+  "C2A": {
+   "mdprep_nombre": "C2A",
+   "mdprep": 0.638758,
+   "pub": 0.6348
+  },
+  "N3A": {
+   "mdprep_nombre": "N3A",
+   "mdprep": -0.757291,
+   "pub": -0.6997
+  },
+  "C4A": {
+   "mdprep_nombre": "C4A",
+   "mdprep": 0.503266,
+   "pub": 0.3053
+  }
+ }
+}

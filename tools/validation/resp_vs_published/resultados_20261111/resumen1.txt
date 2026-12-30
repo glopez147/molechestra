@@ -1,0 +1,118 @@
+### CONTROL NADPH 5G6R vs Ryde NPH
+molechestra: ~/AppData/Local/Temp/claude/2d16cd979fd1d370/88c3358a-b495-43b9-b368-86ee9bba9e9d/scratchpad/agD/mol2/NDP_5G6R.mol2: 74 atoms, 48 heavy, charge -4.0000
+published: ~/Claude/Projects/mdprep/molechestra/cofactors/published/nad-ryde/nadph.prep [NPH]: 74 atoms, 48 heavy, charge -4.0000
+isomorphisms: 24; atoms permuted among them: ['OA22', 'OA23', 'OA24', 'OPA1', 'OPA2', 'OPN1', 'OPN2'] (terminal phosphate O only); RMS min/max over isomorphisms 0.1634/0.1634
+name map nadph.map: is an isomorphism: True; matches the chosen one except for phosphate O: True
+same number of H per heavy atom: True
+RESULT: n=48 united atoms, RMS 0.163 e, max |dq| 0.454 e on C'A4 (pub) = C4B (molechestra): molechestra +0.678 vs pub +0.224
+  worst 8: C'A4/C4B +0.454, O'A4/O4B -0.415, C'A2/C2B +0.403, C'N2/C2D +0.383, C'A1/C1B +0.254, C'A3/C3B -0.233, N1N/N1N +0.229, C4A/C4A +0.206
+  per group (united charge: molechestra | published | delta):
+    phosphates 1 (2 P)           n= 9   -2.329 |  -2.386 |  +0.057   (intra RMS 0.060)
+    phosphate 2 (1 P)            n= 5   -2.095 |  -1.981 |  -0.114   (intra RMS 0.029)
+    base adenine                 n=10   -0.297 |  -0.124 |  -0.173   (intra RMS 0.131)
+    base nicotinamide            n= 9   -0.022 |  -0.007 |  -0.015   (intra RMS 0.123)
+    ribose of nicotinamide       n= 8   +0.117 |  +0.200 |  -0.084   (intra RMS 0.183)
+    ribose of adenine            n= 7   +0.627 |  +0.298 |  +0.329   (intra RMS 0.309)
+  total charge: molechestra -4.0000 | published -4.0000
+
+Traceback (most recent call last):
+  File "~\AppData\Local\Temp\claude\2d16cd979fd1d370\88c3358a-b495-43b9-b368-86ee9bba9e9d\scratchpad\agD\cmp_publicados.py", line 327, in <module>
+    main()
+  File "~\AppData\Local\Temp\claude\2d16cd979fd1d370\88c3358a-b495-43b9-b368-86ee9bba9e9d\scratchpad\agD\cmp_publicados.py", line 228, in main
+    mp, ip = mol_pesados(ap_, pp, gp)
+  File "~\AppData\Local\Temp\claude\2d16cd979fd1d370\88c3358a-b495-43b9-b368-86ee9bba9e9d\scratchpad\agD\cmp_publicados.py", line 73, in mol_pesados
+    a = Chem.Atom(atomos[i][2])
+OverflowError: can't convert negative value to unsigned int
+
+### NAD+ 1ZJZ vs Ryde NAD
+molechestra: ~/AppData/Local/Temp/claude/2d16cd979fd1d370/88c3358a-b495-43b9-b368-86ee9bba9e9d/scratchpad/agD/mol2/NAD_1ZJZ.mol2: 70 atoms, 44 heavy, charge -1.0000
+published: ~/Claude/Projects/mdprep/molechestra/cofactors/published/nad-ryde/nad+.prep [NAD]: 70 atoms, 44 heavy, charge -1.0000
+isomorphisms: 4; atoms permuted among them: ['OPA1', 'OPA2', 'OPN1', 'OPN2'] (terminal phosphate O only); RMS min/max over isomorphisms 0.1560/0.1560
+name map nadph.map: is an isomorphism: True; matches the chosen one except for phosphate O: True
+same number of H per heavy atom: True
+RESULT: n=44 united atoms, RMS 0.156 e, max |dq| 0.447 e on C'N4 (pub) = C4D (molechestra): molechestra +0.671 vs pub +0.224
+  worst 8: C'N4/C4D +0.447, C'A4/C4B +0.356, C4A/C4A +0.284, O'A4/O4B -0.254, O'N4/O4D -0.251, C'N2/C2D +0.218, C2N/C2N +0.216, N3A/N3A -0.210
+  per group (united charge: molechestra | published | delta):
+    phosphates 1 (2 P)           n= 9   -2.281 |  -2.386 |  +0.105   (intra RMS 0.088)
+    base adenine                 n=10   -0.252 |  -0.124 |  -0.127   (intra RMS 0.150)
+    base nicotinamide            n= 9   +0.713 |  +0.717 |  -0.003   (intra RMS 0.118)
+    ribose of nicotinamide       n= 8   +0.427 |  +0.476 |  -0.049   (intra RMS 0.214)
+    ribose of adenine            n= 8   +0.392 |  +0.317 |  +0.075   (intra RMS 0.189)
+  total charge: molechestra -1.0000 | published -1.0000
+
+### NAD+ 1ZJZ vs Walker NAD+ (unit NDP)
+molechestra: ~/AppData/Local/Temp/claude/2d16cd979fd1d370/88c3358a-b495-43b9-b368-86ee9bba9e9d/scratchpad/agD/mol2/NAD_1ZJZ.mol2: 70 atoms, 44 heavy, charge -1.0000
+published: ~/Claude/Projects/mdprep/molechestra/cofactors/published/nad-walker/NAD+.lib [NDP]: 70 atoms, 44 heavy, charge -1.0001
+isomorphisms: 4; atoms permuted among them: ['O1', 'O2', 'O8', 'O9'] (terminal phosphate O only); RMS min/max over isomorphisms 0.1817/0.1817
+same number of H per heavy atom: True
+RESULT: n=44 united atoms, RMS 0.182 e, max |dq| 0.493 e on C12 (pub) = C4D (molechestra): molechestra +0.671 vs pub +0.179
+  worst 8: C12/C4D +0.493, C18/C7N +0.367, C2/C4B +0.336, C17/C3N -0.322, C16/C2N +0.275, P1/PA +0.262, C7/C5A -0.261, O11/O4D -0.236
+  per group (united charge: molechestra | published | delta):
+    phosphates 1 (2 P)           n= 9   -2.281 |  -2.221 |  -0.060   (intra RMS 0.141)
+    base adenine                 n=10   -0.252 |  -0.118 |  -0.133   (intra RMS 0.155)
+    base nicotinamide            n= 9   +0.713 |  +0.767 |  -0.054   (intra RMS 0.211)
+    ribose of adenine            n= 8   +0.392 |  +0.195 |  +0.197   (intra RMS 0.174)
+    ribose of nicotinamide       n= 8   +0.427 |  +0.376 |  +0.051   (intra RMS 0.222)
+  total charge: molechestra -1.0000 | published -1.0001
+
+### NADH 1ZJY vs Ryde NAH
+molechestra: ~/AppData/Local/Temp/claude/2d16cd979fd1d370/88c3358a-b495-43b9-b368-86ee9bba9e9d/scratchpad/agD/mol2/NAI_1ZJY.mol2: 71 atoms, 44 heavy, charge -2.0000
+published: ~/Claude/Projects/mdprep/molechestra/cofactors/published/nad-ryde/nadh.prep [NAH]: 71 atoms, 44 heavy, charge -2.0000
+isomorphisms: 4; atoms permuted among them: ['OPA1', 'OPA2', 'OPN1', 'OPN2'] (terminal phosphate O only); RMS min/max over isomorphisms 0.1843/0.1843
+name map nadph.map: is an isomorphism: True; matches the chosen one except for phosphate O: True
+same number of H per heavy atom: True
+RESULT: n=44 united atoms, RMS 0.184 e, max |dq| 0.532 e on C'N4 (pub) = C4D (molechestra): molechestra +0.756 vs pub +0.224
+  worst 8: C'N4/C4D +0.532, C'A4/C4B +0.353, C4A/C4A +0.330, C6N/C6N -0.292, O'N4/O4D -0.290, N1N/N1N +0.281, C'N2/C2D +0.281, C'N3/C3D -0.243
+  per group (united charge: molechestra | published | delta):
+    phosphates 1 (2 P)           n= 9   -2.242 |  -2.386 |  +0.144   (intra RMS 0.081)
+    base adenine                 n=10   -0.270 |  -0.124 |  -0.146   (intra RMS 0.168)
+    base nicotinamide            n= 9   -0.047 |  -0.007 |  -0.039   (intra RMS 0.181)
+    ribose of nicotinamide       n= 8   +0.145 |  +0.200 |  -0.055   (intra RMS 0.272)
+    ribose of adenine            n= 8   +0.414 |  +0.317 |  +0.097   (intra RMS 0.183)
+  total charge: molechestra -2.0000 | published -2.0000
+
+### NADH 1ZJY vs Walker NADH (unit NAD)
+molechestra: ~/AppData/Local/Temp/claude/2d16cd979fd1d370/88c3358a-b495-43b9-b368-86ee9bba9e9d/scratchpad/agD/mol2/NAI_1ZJY.mol2: 71 atoms, 44 heavy, charge -2.0000
+published: ~/Claude/Projects/mdprep/molechestra/cofactors/published/nad-walker/NADH.lib [NAD]: 71 atoms, 44 heavy, charge -2.0000
+isomorphisms: 4; atoms permuted among them: ['O1', 'O2', 'O8', 'O9'] (terminal phosphate O only); RMS min/max over isomorphisms 0.2333/0.2333
+same number of H per heavy atom: True
+RESULT: n=44 united atoms, RMS 0.233 e, max |dq| 0.621 e on C12 (pub) = C4D (molechestra): molechestra +0.756 vs pub +0.135
+  worst 8: C12/C4D +0.621, C21/C6N -0.521, N6/N1N +0.498, C2/C4B +0.402, P2/PN +0.355, C10/C4A +0.348, C8/C6A +0.311, C7/C5A -0.303
+  per group (united charge: molechestra | published | delta):
+    phosphates 1 (2 P)           n= 9   -2.242 |  -2.235 |  -0.007   (intra RMS 0.167)
+    base adenine                 n=10   -0.270 |  -0.190 |  -0.080   (intra RMS 0.218)
+    base nicotinamide            n= 9   -0.047 |  -0.125 |  +0.078   (intra RMS 0.281)
+    ribose of adenine            n= 8   +0.414 |  +0.300 |  +0.114   (intra RMS 0.196)
+    ribose of nicotinamide       n= 8   +0.145 |  +0.250 |  -0.105   (intra RMS 0.286)
+  total charge: molechestra -2.0000 | published -2.0000
+
+### REFERENCE Walker NAD+ vs Ryde NAD+
+molechestra: ~/Claude/Projects/mdprep/molechestra/cofactors/published/nad-walker/NAD+.lib: 70 atoms, 44 heavy, charge -1.0001
+published: ~/Claude/Projects/mdprep/molechestra/cofactors/published/nad-ryde/nad+.prep [NAD]: 70 atoms, 44 heavy, charge -1.0000
+isomorphisms: 4; atoms permuted among them: ['OPA1', 'OPA2', 'OPN1', 'OPN2'] (terminal phosphate O only); RMS min/max over isomorphisms 0.1082/0.1082
+same number of H per heavy atom: True
+RESULT: n=44 united atoms, RMS 0.108 e, max |dq| 0.430 e on PA (pub) = P1 (molechestra): molechestra +0.943 vs pub +1.373
+  worst 8: PA/P1 -0.430, O'A5/O3 +0.209, C'N1/C15 -0.192, C3N/C17 +0.189, C7N/C18 -0.176, O3P/O7 +0.158, C4N/C19 -0.145, C'N2/C14 +0.128
+  per group (united charge: molechestra | published | delta):
+    phosphates 1 (2 P)           n= 9   -2.221 |  -2.386 |  +0.165   (intra RMS 0.182)
+    base adenine                 n=10   -0.118 |  -0.124 |  +0.006   (intra RMS 0.058)
+    base nicotinamide            n= 9   +0.767 |  +0.717 |  +0.051   (intra RMS 0.111)
+    ribose of nicotinamide       n= 8   +0.376 |  +0.476 |  -0.100   (intra RMS 0.087)
+    ribose of adenine            n= 8   +0.195 |  +0.317 |  -0.122   (intra RMS 0.035)
+  total charge: molechestra -1.0001 | published -1.0000
+
+### REFERENCE Walker NADH vs Ryde NADH
+molechestra: ~/Claude/Projects/mdprep/molechestra/cofactors/published/nad-walker/NADH.lib: 71 atoms, 44 heavy, charge -2.0000
+published: ~/Claude/Projects/mdprep/molechestra/cofactors/published/nad-ryde/nadh.prep [NAH]: 71 atoms, 44 heavy, charge -2.0000
+isomorphisms: 4; atoms permuted among them: ['OPA1', 'OPA2', 'OPN1', 'OPN2'] (terminal phosphate O only); RMS min/max over isomorphisms 0.1216/0.1216
+same number of H per heavy atom: True
+RESULT: n=44 united atoms, RMS 0.122 e, max |dq| 0.431 e on PA (pub) = P1 (molechestra): molechestra +0.942 vs pub +1.373
+  worst 8: PA/P1 -0.431, PN/P2 -0.287, C6N/C21 +0.229, N1N/N6 -0.217, O3P/O7 +0.187, C7N/C18 -0.177, O'A5/O3 +0.172, C6A/C8 -0.142
+  per group (united charge: molechestra | published | delta):
+    phosphates 1 (2 P)           n= 9   -2.235 |  -2.386 |  +0.151   (intra RMS 0.207)
+    base adenine                 n=10   -0.190 |  -0.124 |  -0.066   (intra RMS 0.071)
+    base nicotinamide            n= 9   -0.125 |  -0.007 |  -0.118   (intra RMS 0.137)
+    ribose of nicotinamide       n= 8   +0.250 |  +0.200 |  +0.049   (intra RMS 0.058)
+    ribose of adenine            n= 8   +0.300 |  +0.317 |  -0.017   (intra RMS 0.049)
+  total charge: molechestra -2.0000 | published -2.0000
+

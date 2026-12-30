@@ -1,0 +1,111 @@
+Remark line goes here
+MASS
+
+BOND
+
+ANGLE
+cc-nc-ss   87.690     108.140   same as cd-nc-ss, penalty score=  1.1
+
+DIHE
+nv-cd-ss-nc   2    2.200       180.000           2.000      same as X -c2-ss-X , penalty score=232.0
+nc-cd-ss-nc   2    2.200       180.000           2.000      same as X -c2-ss-X , penalty score=232.0
+nc-cc-ce-n2   4    4.000       180.000           2.000      same as X -ce-ce-X , penalty score=136.0
+nc-cc-ce-c    4    4.000       180.000           2.000      same as X -ce-ce-X , penalty score=136.0
+ss-cd-nv-hn   4    4.200       180.000           2.000      same as X -cd-nh-X , penalty score=  0.0
+nc-cd-nv-hn   4    4.200       180.000           2.000      same as X -cd-nh-X , penalty score=  0.0
+cc-ce-n2-oh   2    1.600       180.000           2.000      same as X -ce-ne-X , penalty score=160.5
+ce-c -ns-hn   4   10.000       180.000           2.000      same as X -c -n -X , penalty score=  0.0
+ce-c -ns-cy   4   10.000       180.000           2.000      same as X -c -n -X , penalty score=  0.0
+ns-c -ce-n2   4    7.000         0.000          -2.000      same as n -c -ce-n2
+ns-c -ce-n2   1    0.500       180.000          -3.000      same as n -c -ce-n2
+ns-c -ce-n2   1    1.100       180.000           1.000      same as n -c -ce-n2, penalty score=  0.0
+c -ce-n2-oh   2    1.600       180.000           2.000      same as X -ce-ne-X , penalty score=160.5
+c -cy-ns-c    6    0.000         0.000           2.000      same as X -cy-n -X , penalty score=  0.0
+h1-cy-ns-c    6    0.000         0.000           2.000      same as X -cy-n -X , penalty score=  0.0
+cy-cy-ns-c    6    0.000         0.000           2.000      same as X -cy-n -X , penalty score=  0.0
+o -c -ns-hn   1    2.500       180.000          -2.000      same as o -c -n -hn
+o -c -ns-hn   1    2.000         0.000           1.000      same as o -c -n -hn, penalty score=  0.0
+o -c -ns-cy   4   10.000       180.000           2.000      same as X -c -n -X , penalty score=  0.0
+c -cy-ns-hn   6    0.000         0.000           2.000      same as X -cy-n -X , penalty score=  0.0
+h1-cy-ns-hn   6    0.000         0.000           2.000      same as X -cy-n -X , penalty score=  0.0
+cy-cy-ns-hn   6    0.000         0.000           2.000      same as X -cy-n -X , penalty score=  0.0
+cy-c -nj-cf   4   10.000       180.000           2.000      same as X -c -n -X , penalty score=  0.0
+cy-c -nj-cy   4   10.000       180.000           2.000      same as X -c -n -X , penalty score=  0.0
+cy-cy-ss-c6   1    0.200       180.000           1.000      same as c3-c3-ss-c3, penalty score=173.5
+c -cf-nj-c    1    1.570       180.000          -2.000      same as c2-c2-n -c 
+c -cf-nj-c    1    1.530       180.000           1.000      same as c2-c2-n -c , penalty score=324.0
+ce-cf-nj-c    4    5.800         0.000          -2.000      same as cd-cc-n -c2
+ce-cf-nj-c    1    0.810         0.000          -3.000      same as cd-cc-n -c2
+ce-cf-nj-c    1    0.190       180.000           1.000      same as cd-cc-n -c2, penalty score=316.0
+cy-cy-nj-c    6    0.000         0.000           2.000      same as X -cy-n -X , penalty score=  0.0
+h2-cy-nj-c    6    0.000         0.000           2.000      same as X -cy-n -X , penalty score=  0.0
+ss-cy-nj-c    6    0.000         0.000           2.000      same as X -cy-n -X , penalty score=  0.0
+o -c -nj-cf   4   10.000       180.000           2.000      same as X -c -n -X , penalty score=  0.0
+o -c -nj-cy   4   10.000       180.000           2.000      same as X -c -n -X , penalty score=  0.0
+nj-cy-ss-c6   3    1.000         0.000           3.000      same as X -c3-ss-X , penalty score= 86.5
+cy-cy-nj-cf   6    0.000         0.000           2.000      same as X -cy-n -X , penalty score=  0.0
+h2-cy-nj-cf   6    0.000         0.000           2.000      same as X -cy-n -X , penalty score=  0.0
+ss-cy-nj-cf   6    0.000         0.000           2.000      same as X -cy-n -X , penalty score=  0.0
+c -cf-nj-cy   4    6.600       180.000           2.000      same as X -n -cd-X , penalty score=136.0
+ce-cf-nj-cy   4    6.210       180.000          -2.000      same as ca-ca-n -c3
+ce-cf-nj-cy   1    2.000         0.000          -3.000      same as ca-ca-n -c3
+ce-cf-nj-cy   1    9.990         0.000           1.000      same as ca-ca-n -c3, penalty score=725.0
+h1-c6-ss-cy   3    1.000         0.000           3.000      same as X -c3-ss-X , penalty score=  0.0
+ce-c6-ss-cy   3    1.000         0.000           3.000      same as X -c3-ss-X , penalty score=  0.0
+h2-cy-ss-c6   1    0.220         0.000           3.000      same as h1-c3-ss-c3, penalty score=173.5
+ss-c6-ce-cf   6    0.000         0.000           3.000      same as X -c3-cc-X , penalty score=136.0
+ss-c6-ce-ce   6    0.000         0.000           3.000      same as X -c3-cc-X , penalty score=136.0
+h1-c6-ce-cf   1    0.260       180.000           3.000      same as c2-c2-c3-hc, penalty score=411.0
+h1-c6-ce-ce   1    0.260       180.000           3.000      same as c2-c2-c3-hc, penalty score=411.0
+hc-c5-cf-ce   1    0.260       180.000           3.000      same as c2-c2-c3-hc, penalty score=324.0
+c5-c5-cf-ce   1    0.157       180.000           3.000      same as c3-c3-cd-cc, penalty score=223.0
+cf-c5-c5-h1   9    1.400         0.000           3.000      same as X -c3-c3-X , penalty score=  0.0
+cf-c5-c5-n    9    1.400         0.000           3.000      same as X -c3-c3-X , penalty score=  0.0
+hc-c5-cf-c    1    0.260       180.000           3.000      same as c2-c2-c3-hc, penalty score=324.0
+c5-c5-cf-c    6    0.000         0.000           3.000      same as X -c3-cd-X , penalty score=136.0
+h1-c5-n -c    1    0.000       180.000           2.000      same as h1-c3-n -c , penalty score=  0.0
+c5-c5-n -c    1    0.100       180.000          -4.000      same as c3-c3-n -c 
+c5-c5-n -c    1    0.170         0.000          -3.000      same as c3-c3-n -c 
+c5-c5-n -c    1    1.020       180.000           1.000      same as c3-c3-n -c , penalty score=  0.0
+c5-c5-n -c5   6    0.000         0.000           2.000      same as X -c3-n -X , penalty score=  0.0
+h1-c5-c5-hc   9    1.400         0.000           3.000      same as X -c3-c3-X , penalty score=  0.0
+hc-c5-c5-n    9    1.400         0.000           3.000      same as X -c3-c3-X , penalty score=  0.0
+h1-c5-n -c5   6    0.000         0.000           2.000      same as X -c3-n -X , penalty score=  0.0
+c5-c5-c5-n    1    0.100         0.000           3.000      same as c3-c3-c3-n , penalty score=  0.0
+n -c5-c5-ny   9    1.400         0.000           3.000      same as X -c3-c3-X , penalty score=  0.0
+hx-c5-c5-n    9    1.400         0.000           3.000      same as X -c3-c3-X , penalty score=  0.0
+c5-c5-c5-hx   9    1.400         0.000           3.000      same as X -c3-c3-X , penalty score=  0.0
+c5-c5-c5-ny   1    0.210         0.000           3.000      same as c3-c3-c3-n4, penalty score=  0.0
+c5-c5-c5-h1   9    1.400         0.000           3.000      same as X -c3-c3-X , penalty score=  0.0
+h1-c5-c5-ny   9    1.400         0.000           3.000      same as X -c3-c3-X , penalty score=  0.0
+h1-c5-c5-hx   9    1.400         0.000           3.000      same as X -c3-c3-X , penalty score=  0.0
+c5-c5-ny-hn   9    1.400         0.000           3.000      same as X -c3-n4-X , penalty score=  0.0
+c5-c5-ny-c5   1    0.156         0.000           3.000      same as c3-c3-n4-c3, penalty score=  0.0
+hc-c5-c5-hx   9    1.400         0.000           3.000      same as X -c3-c3-X , penalty score=  0.0
+hc-c5-c5-ny   9    1.400         0.000           3.000      same as X -c3-c3-X , penalty score=  0.0
+hx-c5-ny-c5   9    1.400         0.000           3.000      same as X -c3-n4-X , penalty score=  0.0
+hx-c5-ny-hn   1    0.109         0.000           3.000      same as hx-c3-n4-hn, penalty score=  0.0
+c5-c5-c5-hc   1    0.130         0.000           3.000      same as c3-c3-c3-hc, penalty score=  0.0
+c5-c5-c5-c5   1    0.520         0.000           3.000      same as c3-c3-c3-c3, penalty score=  0.0
+
+IMPROPER
+nc-nv-cd-ss        10.5          180.0         2.0          Using general improper torsional angle  X- X-cd- X, penalty score=  9.0)
+cd-hn-nv-hn         1.1          180.0         2.0          Using the default value
+ce-nc-cc-nc        10.5          180.0         2.0          Using general improper torsional angle  X- X-cc- X, penalty score=  9.0)
+c -cc-ce-n2        10.5          180.0         2.0          Same as X -X -cc-X , penalty score= 37.0 (use general term))
+ce-ns-c -o         10.5          180.0         2.0          Using general improper torsional angle  X- X- c- o, penalty score=  6.0)
+c -cy-ns-hn         1.1          180.0         2.0          Using the default value
+cy-nj-c -o         10.5          180.0         2.0          Using general improper torsional angle  X- X- c- o, penalty score=  6.0)
+c -cf-nj-cy         1.1          180.0         2.0          Using the default value
+c -ce-cf-nj        10.5          180.0         2.0          Same as X -X -cd-X , penalty score= 37.0 (use general term))
+cf-o -c -o          1.1          180.0         2.0          Using general improper torsional angle  X- o- c- o, penalty score=  3.0)
+c6-ce-ce-cf         1.1          180.0         2.0          Same as c3-ca-ca-ca, penalty score=369.6)
+ce-cf-ce-ha        10.5          180.0         2.0          Same as X -X -cc-X , penalty score= 37.0 (use general term))
+c -c5-cf-ce        10.5          180.0         2.0          Same as X -X -cd-X , penalty score= 37.0 (use general term))
+cf-n -c -o         10.5          180.0         2.0          Using general improper torsional angle  X- X- c- o, penalty score=  6.0)
+c -c5-n -c5         1.1          180.0         2.0          Using the default value
+
+NONBON
+
+
+

@@ -1,0 +1,59 @@
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+
+# work dirs / salidas del pipeline
+work/
+systems/
+*.prmtop
+*.inpcrd
+# F303: the topologies of the tests ARE versioned
+!tests/fixtures/*.prmtop
+!tests/fixtures/*.inpcrd
+*.nc
+*.rst
+*.mdinfo
+leap.log
+# F570: packmol-memgen writes its log in the working directory, with the
+# absolute path of the conda env (a home with the account name)
+packmol-memgen.log
+
+# datos de aceptacion (grandes)
+tests/data/
+
+# parameter library generated locally (parameterised ligands and cofactor
+# packages registered by the user; the real .prep/.frcmod are not
+# redistributed)
+molechestra/cofactors/ligands/
+molechestra/cofactors/cofactors/
+molechestra/cofactors/residues/
+# F913: the other two subdirectories a run writes there
+# (paramcache.ParamLibrary.structures_dir, metal_mcpb.py)
+molechestra/cofactors/structures/
+molechestra/cofactors/metal_mcpb/
+# NO se ignora molechestra/cofactors/published/residues/: esos los
+# parametrizo molechestra y se distribuyen con el paquete (ver su README).
+!molechestra/cofactors/published/residues/
+
+# dependencias del generador de MANUAL.docx (npm install)
+tools/manual_docx/node_modules/
+tools/manual_docx/package-lock.json
+
+# --- agregado 09-10-2026 ---
+.ruff_cache/
+~$*
+# entregables generados (se regeneran; versionar el fuente, no el binario)
+MANUAL.docx
+*.pptx
+*.pdf
+tools/**/node_modules/
+
+.claude/settings.local.json
+tools/presentation/_old_render/
+
+# run handover notes: hosts, PIDs, local paths. Never versioned (a `git add -A`
+# put one in the repository once, and the CI checkout then lacked it).
+TRASPASO_*.md

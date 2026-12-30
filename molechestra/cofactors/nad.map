@@ -1,0 +1,18 @@
+# Atom map of the NAD+/NADH cofactor: 'name_in_prep  name_in_PDB' per heavy
+# atom, in the ORDER of the .prep (same format as nadph.map).
+#
+# It IS nadph.map without the four atoms of the 2'-phosphate (prep
+# P'A2/OA22/OA23/OA24 <-> PDB P2B/O1X/O2X/O3X), which NAD(H) does not have.
+# It applies to Ryde's units NAD (nad+.prep) and NAH (nadh.prep): their 44
+# heavy atoms are exactly the 44 of this map (measured, F502, 2026-12-06).
+# The PDB side was checked against the CCD definitions of NAD and NAI
+# (44 heavy atoms each).
+
+C6N C6N   C5N C5N   C4N C4N   C3N C3N   C2N C2N   N1N N1N
+C7N C7N   O7N O7N   N7N N7N   C'N1 C1D   C'N2 C2D   O'N2 O2D
+C'N3 C3D   O'N3 O3D   C'N4 C4D   O'N4 O4D   C'N5 C5D   O'N5 O5D
+PN PN   OPN1 O1N   OPN2 O2N   O3P O3   PA PA   OPA1 O1A
+OPA2 O2A   O'A5 O5B   C'A5 C5B   C'A4 C4B   O'A4 O4B   C'A3 C3B
+O'A3 O3B   C'A2 C2B   O'A2 O2B   C'A1 C1B   N9A N9A   C8A C8A
+N7A N7A   C5A C5A   C6A C6A   N6A N6A   N1A N1A   C2A C2A
+N3A N3A   C4A C4A

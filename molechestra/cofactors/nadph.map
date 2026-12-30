@@ -1,0 +1,28 @@
+# Atom map of the reduced NADPH cofactor (spec §8.3).
+# Format: 'name_in_prep  name_in_PDB' per heavy atom, in the ORDER of the .prep.
+# The assembly (stage 8) walks the .prep and copies the coordinates of the
+# mapped PDB atom.
+# A real map, verified against nadph.prep (48 heavy atoms). prep = residue NPH
+# (Ryde, charge -4); PDB = resname NDP (the structure's nomenclature).
+# If a new cofactor brings names that already match, the line is 'X X'
+# (identity) and the whole map can be left out.
+
+# --- nicotinamide ---
+C6N C6N   C5N C5N   C4N C4N   C3N C3N   C2N C2N   N1N N1N
+C7N C7N   O7N O7N   N7N N7N
+
+# --- ribose of the nicotinamide ---
+C'N1 C1D  C'N2 C2D  O'N2 O2D  C'N3 C3D  O'N3 O3D
+C'N4 C4D  O'N4 O4D  C'N5 C5D  O'N5 O5D
+
+# --- pyrophosphate ---
+PN PN     OPN1 O1N  OPN2 O2N  O3P O3    PA PA    OPA1 O1A  OPA2 O2A
+
+# --- ribose of the adenine (with the 2'-phosphate of NADPH) ---
+O'A5 O5B  C'A5 C5B  C'A4 C4B  O'A4 O4B  C'A3 C3B  O'A3 O3B
+C'A2 C2B  O'A2 O2B  C'A1 C1B
+P'A2 P2B  OA22 O1X  OA23 O2X  OA24 O3X
+
+# --- adenine ---
+N9A N9A   C8A C8A   N7A N7A   C5A C5A   C6A C6A   N6A N6A
+N1A N1A   C2A C2A   N3A N3A   C4A C4A

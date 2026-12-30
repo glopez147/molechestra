@@ -1,0 +1,484 @@
+"""analysis/cpptraj.py
+
+Talking to cpptraj: run a .in and check its log, strip the solvent ONCE, locate
+the binding site and build the common headers of the scripts.
+"""
+
+from __future__ import annotations
+
+import logging
+import re
+from pathlib import Path
+from typing import TYPE_CHECKING
+
+from ..errors import StageError
+from ..paths import legacy
+from ..shell import run_script
+from .constants import SITE_MIN_RES
+from .fingerprint import file_sig, forget, stale_reason, write_fingerprint
+from .topology import _res_name, parse_mask_residues, parse_residue_list
+
+if TYPE_CHECKING:  # only for the type annotations
+    from .config import AnaCfg
+
+LOG = logging.getLogger("molechestra")
+
+
+# --------------------------------------------------------------------------- #
+# Running cpptraj                                                              #
+# --------------------------------------------------------------------------- #
+def _cpptraj(cfg: AnaCfg, name: str, script: str, *, tag: str | None = None):
+    """Writes a .in into analysis/cpptraj/ and runs it.
+
+    The .in stays on disk on purpose: it is the record of WHAT was computed, and
+    it can be re-run by hand without going through molechestra.
+
+    LC_ALL=C: on a machine with an es_* locale, the tools that read the .dat
+    files take the comma as the decimal separator and truncate the numbers.
+    cpptraj always writes with a dot, so the C locale is forced for the whole
+    step."""
+    in_path = cfg.scripts / f"{name}.in"
+    in_path.write_text(script, encoding="utf-8", newline="\n")
+    log_path = cfg.scripts / f"{name}.log"
+    # run_script already runs with cwd=<work>, so there is NO need to 'cd' (a cd
+    # to a relative path would resolve against work: 'systems/X/systems/X'). The
+    # paths of the .in are relative to work, which is where cpptraj starts.
+    shell = (f'export LC_ALL=C\n'
+             f'{cfg.cpptraj} -i {_q(in_path)} 2>&1 | tee {_q(log_path)}\n')
+    run_script(shell, stage="analyze", work=cfg.work,
+               name=f"analyze_{name}", amber=True, tag=tag or name)
+    _check_cpptraj_log(log_path, name)
+    return log_path
+
+
+def _q(p) -> str:
+    return "'" + str(p).replace("'", "'\\''") + "'"
+
+
+def _check_cpptraj_log(log: Path, name: str) -> None:
+    """cpptraj returns 0 even when an action fails: the log has to be read.
+
+    Without this, a badly set mask (e.g. a reactive atom that does not exist)
+    leaves an empty .dat and the analysis 'finishes fine' with results that are
+    not there."""
+    if not log.exists():
+        return
+    txt = log.read_text(encoding="utf-8", errors="replace")
+    errors = [l.strip() for l in txt.splitlines()
+              if re.search(r"^\s*Error:", l) or "CPPTRAJ: Error" in l]
+    if errors:
+        raise StageError(
+            f"[analyze] cpptraj reported errors in step '{name}':\n  "
+            + "\n  ".join(errors[:10])
+            + f"\n  Full log: {log}\n"
+              "  Typical cause: a mask selects nothing (wrong atom name or "
+              "resname).")
+    # Warnings that mean "this file ended up empty" and that otherwise go
+    # unnoticed: a mask that selects nothing, or a set with no data.
+    suspicious = ("selects no atoms", "contains no data",
+                  "has no sets containing data", "Coordinates out of bounds")
+    warnings = [l.strip() for l in txt.splitlines()
+                if "Warning:" in l and any(s in l for s in suspicious)]
+    for w in warnings[:10]:
+        LOG.warning("analyze[%s]: %s", name, w)
+    if warnings:
+        LOG.warning("analyze[%s]: %d warning(s) of empty output. Check %s",
+                    name, len(warnings), log)
+
+
+# --------------------------------------------------------------------------- #
+# Step 0 / 1: stripping the solvent                                            #
+# --------------------------------------------------------------------------- #
+def _parm_for_cpptraj(cfg: AnaCfg) -> Path:
+    """The prmtop given to cpptraj: the system's one, or a copy WITHOUT the C4
+    term of the 12-6-4 if it carries one (F105).
+
+    cpptraj 7.6.2 segfaults (rc=139) when stripping any prmtop with
+    LENNARD_JONES_CCOEF (measured on the GPU station with 2AHJ_A: parmstrip and
+    strip). Nothing the analysis computes with cpptraj uses the LJ (RMSD, RMSF,
+    distances, clustering, PCA), so the copy gives the same result; the only
+    thing that changes is that strip.prmtop -and the MM/GBSA that comes out of
+    it- is left without C4, and sander with GB ignores it anyway (measured by
+    the review of F105)."""
+    from ..s09_tleap import has_c4
+    if not has_c4(cfg.prmtop):
+        return cfg.prmtop
+    target = Path(cfg.outdir) / f"{cfg.prmtop.stem}.no_c4.parm7"
+    cached = legacy(target)            # .sin_c4.parm7 before 2026-11-22
+    if (cached.exists()
+            and cached.stat().st_mtime >= cfg.prmtop.stat().st_mtime):
+        return cached
+    lines, skipping = [], False
+    with open(cfg.prmtop, encoding="utf-8", errors="replace") as fh:
+        for l in fh:
+            if l.startswith("%FLAG"):
+                skipping = l.startswith("%FLAG LENNARD_JONES_CCOEF")
+            if not skipping:
+                lines.append(l)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text("".join(lines), encoding="utf-8", newline="\n")
+    LOG.warning("analyze: %s carries the C4 term of the 12-6-4; cpptraj 7.6.2 "
+                "crashes when stripping it, so the analysis uses a copy "
+                "without C4 (%s). The geometry does not change; the MM/GBSA "
+                "with GB does not use the C4.",
+                cfg.prmtop.name, target.name)
+    return target
+
+
+def _prep_stripped(cfg: AnaCfg) -> None:
+    """Topology and reference without solvent.
+
+    The stripped system is always what is worked on: 95 % of the atoms are
+    water and none of these metrics uses it. An 18 GB trajectory comes down to
+    ~1 GB and everything that follows is much faster.
+
+    Both are cached with the fingerprint of their source (F294): a prmtop or a
+    reference regenerated after the first `analyze` redoes them."""
+    strip = cfg.topo.mask_strip
+    src = {"prmtop": file_sig(cfg.prmtop, cfg.work), "strip_mask": strip}
+    redo = cfg.force or not cfg.strip_prmtop.exists()
+    if not redo and _stripped_with_other_mask(cfg):
+        cfg.redo_stripped = True
+        redo = True
+    if not redo:
+        reason = stale_reason(cfg.strip_prmtop, src)
+        if reason:
+            LOG.warning("analyze: %s is not reused: %s. Generating it again.",
+                        cfg.strip_prmtop.name, reason)
+            redo = True
+    if not redo:
+        LOG.info("analyze: strip.prmtop already exists (--force to redo it)")
+    else:
+        if not strip:
+            LOG.info("analyze: the topology has no solvent to strip.")
+        LOG.info("analyze: generating the topology without solvent (%s)",
+                 strip or "nothing")
+        script = (f"parm {_rel(_parm_for_cpptraj(cfg), cfg.work)}\n"
+                  + (f"parmstrip {strip}\n" if strip else "")
+                  + f"parmwrite out {_rel(cfg.strip_prmtop, cfg.work)}\n"
+                  "quit\n")
+        forget(cfg.strip_prmtop)
+        _cpptraj(cfg, "00_topology", script)
+        write_fingerprint(cfg.strip_prmtop, src)
+
+    _detect_ntwprt(cfg)
+
+    if cfg.ref is None:
+        return
+    src_ref = {"reference": file_sig(cfg.ref, cfg.work),
+               "prmtop": file_sig(cfg.prmtop, cfg.work), "strip_mask": strip}
+    if (cfg.strip_ref.exists() and not cfg.force
+            and not cfg.redo_stripped):
+        reason = stale_reason(cfg.strip_ref, src_ref)
+        if not reason:
+            LOG.info("analyze: reference already stripped (%s)",
+                     cfg.strip_ref.name)
+            return
+        LOG.warning("analyze: %s is not reused: %s. Stripping the reference "
+                    "again.", cfg.strip_ref.name, reason)
+    LOG.info("analyze: stripping the reference %s", cfg.ref.name)
+    script = (f"parm {_rel(_parm_for_cpptraj(cfg), cfg.work)}\n"
+              f"trajin {_rel(cfg.ref, cfg.work)}\n"
+              "autoimage\n"
+              + (f"strip {strip}\n" if strip else "")
+              + f"trajout {_rel(cfg.strip_ref, cfg.work)} restart\n"
+              "run\nquit\n")
+    forget(cfg.strip_ref)
+    _cpptraj(cfg, "00_reference", script)
+    write_fingerprint(cfg.strip_ref, src_ref)
+
+
+def _stripped_with_other_mask(cfg: AnaCfg) -> bool:
+    """The cached strip.prmtop does not have the atoms the current mask leaves.
+
+    It happens with one left behind by a failed attempt or by an earlier version
+    of analyze (F120: the crystal metal used to be stripped). Reusing it
+    repeated the mistake or left the analysis without the metal without saying
+    so."""
+    from .. import prmtop as prmtop_io
+    try:
+        pointers = prmtop_io.residue_pointers(cfg.prmtop)
+        n_full = prmtop_io.natom(cfg.prmtop)
+        n_old = prmtop_io.natom(cfg.strip_prmtop)
+    except (OSError, ValueError, StageError):
+        return False                  # cannot be compared: let it carry on
+    if len(pointers) != len(cfg.topo.resnames):
+        return False
+    bounds = pointers + [n_full + 1]
+    n_expected = n_full - sum(bounds[i] - bounds[i - 1]
+                              for i in cfg.topo.solvent)
+    if n_old == n_expected:
+        return False
+    LOG.warning("analyze: the strip.prmtop that was there has %d atoms and "
+                "with the current mask (%s) there are %d: it comes from an "
+                "earlier attempt. Redoing the topology, the reference and the "
+                "stripped trajectories.",
+                n_old, cfg.topo.mask_strip or "nothing", n_expected)
+    return True
+
+
+def _detect_ntwprt(cfg: AnaCfg) -> None:
+    """Sets cfg.traj_without_solvent if the trajectories come trimmed.
+
+    It happens when the MD ran with `--ntwprt` (D#21): the .nc has only the
+    atoms of the solute. The number of atoms declared by the NetCDF header is
+    compared against the full prmtop and against the stripped one, and the
+    decision is made. Without this cpptraj aborts with an atom-count mismatch
+    message that does not say the cause was ntwprt."""
+    if not cfg.trajs or not cfg.trajs[0]:
+        return
+    n_traj = netcdf_atoms(cfg.trajs[0][0])
+    if n_traj is None:
+        return                       # not classic NetCDF: let cpptraj decide
+    from ..s10_validate import _natom_prmtop
+
+    n_full = _natom_prmtop(cfg.prmtop)
+    if n_full and n_traj == n_full:
+        return                       # the normal case: the full system
+    n_strip = (_natom_prmtop(cfg.strip_prmtop)
+               if cfg.strip_prmtop.exists() else None)
+    if n_strip and n_traj == n_strip:
+        cfg.traj_without_solvent = True
+        LOG.info("analyze: the trajectories carry %d atoms and not %d: they "
+                 "were run with ntwprt (solute only). Using the stripped "
+                 "topology and skipping the stripping step.", n_traj, n_full)
+        return
+    raise StageError(
+        f"[analyze] the trajectory {cfg.trajs[0][0].name} has {n_traj} atoms, "
+        f"but the prmtop has {n_full} and the stripped one "
+        f"{n_strip}.\n"
+        "  If the MD ran with ntwprt, the topology has to be the one of the "
+        "same trimming.\n"
+        "  Check that the prmtop is the one of the system that was simulated "
+        "(--prmtop) and that it was not regenerated after running the MD.")
+
+
+def _strip_trajs(cfg: AnaCfg) -> None:
+    """One trajectory without solvent per replica, with the stride asked for.
+
+    autoimage BEFORE strip: if the solute crossed the edge of the box, it has to
+    be rebuilt using the box information, which is lost when the water is thrown
+    away.
+    """
+    strip = cfg.topo.mask_strip
+    for i, parts in enumerate(cfg.trajs, 1):
+        dst = cfg.strip_traj(i)
+        src = strip_source(cfg, parts)
+        if (dst.exists() and dst.stat().st_size > 0 and not cfg.force
+                and not cfg.redo_stripped):
+            reason = stale_reason(dst, src)
+            if not reason:
+                LOG.info("analyze: rep%d already stripped (%s, %.1f GB) - "
+                         "reused", i, dst.name, dst.stat().st_size / 1e9)
+                continue
+            # F294: a production re-run in the same folder left the old
+            # stripped .nc, and everything after it described the old MD
+            LOG.warning("analyze: %s is not reused: %s. Stripping rep%d "
+                        "again (and redoing what depends on it).",
+                        dst.name, reason, i)
+        size = sum(t.stat().st_size for t in parts)
+        if cfg.traj_without_solvent:
+            LOG.info("analyze: rep%d already comes without solvent (%d "
+                     "chunk(s), %.1f GB -> stride %d).", i, len(parts),
+                     size / 1e9, cfg.stride)
+        else:
+            LOG.info("analyze: stripping rep%d (%d chunk(s), %.1f GB -> "
+                     "stride %d). This takes a while.", i, len(parts),
+                     size / 1e9, cfg.stride)
+        # One 'trajin' per chunk: with --chunk-ns a replica is md.001.nc,
+        # md.002.nc, ... and cpptraj concatenates them in the order it is given
+        # them. --start-frame/--stop-frame apply to EACH chunk, because cpptraj
+        # numbers the frames per file; with a single chunk -the normal case- it
+        # is exactly what it was before.
+        trajin = "".join(
+            f"trajin {_rel(t, cfg.work)} {cfg.start} {cfg.stop} {cfg.stride}\n"
+            for t in parts)
+        # With ntwprt the trajectory carries only the solute, so it has to be
+        # loaded with the STRIPPED topology (with the full one cpptraj aborts
+        # over the atom count) and there is nothing to strip. The box is written
+        # though, so autoimage still works.
+        parm = (cfg.strip_prmtop if cfg.traj_without_solvent
+                else _parm_for_cpptraj(cfg))
+        to_strip = "" if cfg.traj_without_solvent else strip
+        script = (f"parm {_rel(parm, cfg.work)}\n"
+                  + trajin
+                  + "autoimage\n"
+                  + (f"strip {to_strip}\n" if to_strip else "")
+                  + f"trajout {_rel(dst, cfg.work)} netcdf\n"
+                  "run\nquit\n")
+        forget(dst)
+        _cpptraj(cfg, f"01_strip_rep{i}", script, tag=f"strip rep{i}")
+        if not dst.exists() or dst.stat().st_size == 0:
+            raise StageError(
+                f"[analyze] {dst.name} was not generated. Check "
+                f"{cfg.scripts / f'01_strip_rep{i}.log'}")
+        write_fingerprint(dst, src)
+
+
+def strip_source(cfg: AnaCfg, parts: list) -> dict:
+    """Everything a stripped replica depends on (F294): its md.nc chunks, the
+    topology, the solvent mask and the frame selection."""
+    return {"trajectory": [file_sig(t, cfg.work) for t in parts],
+            "prmtop": file_sig(cfg.prmtop, cfg.work),
+            "strip_mask": cfg.topo.mask_strip,
+            "without_solvent": cfg.traj_without_solvent,
+            "start": cfg.start, "stop": cfg.stop, "stride": cfg.stride}
+
+
+def _resolve_site(cfg: AnaCfg) -> None:
+    """Sets in cfg.site_residues the protein residues of the binding site.
+
+    It is computed ONCE, on a single frame (the reference), and stays as a list
+    of numbers. The cpptraj distance mask (`:LIG<:5.0`) is deliberately not used
+    inside the `rms`: cpptraj re-evaluates distance masks ON EVERY FRAME, so the
+    set of atoms the fitting is done on would change along the trajectory and
+    the resulting RMSD would mean nothing."""
+    t = cfg.topo
+    if cfg.site_residues:                     # it came through --site-residues
+        outside = [r for r in cfg.site_residues if r not in t.protein]
+        if outside:
+            LOG.warning("analyze: --site-residues includes residues that are "
+                        "not protein (%s); leaving them because you asked for "
+                        "them.", ", ".join(map(str, outside[:10])))
+        LOG.info("analyze: binding site given by hand: %d residues",
+                 len(cfg.site_residues))
+        return
+    if not t.ligand:
+        return
+    if "rmsd" not in cfg.analyses:
+        return
+
+    cache = cfg.outdir / "site.dat"
+    frame = cfg.strip_ref if cfg.ref is not None else cfg.strip_traj(1)
+    # the site is measured on one frame: if that frame was redone (another
+    # reference, a re-simulated rep1) or the radius changed, so is the site
+    # (F294)
+    # --extra-ligand (F325): the pocket holds the WHOLE set, so the site is
+    # the residues near ANY ligand of it. Without extra ligands the mask is the
+    # one of always and nothing changes.
+    site_lig = t.mask_ligand_set
+    src = {"frame": file_sig(frame, cfg.work), "ligand": site_lig,
+           "radius": cfg.site_radius}
+    # with redo_stripped the cached site was computed on another solute
+    # (e.g. without the crystal metal, F120)
+    if cache.exists() and not cfg.force and not cfg.redo_stripped:
+        cached = parse_residue_list(
+            cache.read_text(encoding="utf-8").split("#")[0])
+        reason = stale_reason(cache, src)
+        if cached and not reason:
+            cfg.site_residues = cached
+            LOG.info("analyze: cached binding site: %d residues (--force to "
+                     "recompute it)", len(cfg.site_residues))
+            return
+        if cached:
+            LOG.warning("analyze: site.dat is not reused: %s. Recomputing the "
+                        "binding site.", reason)
+    out = cfg.data / "site_mask.dat"
+    lig = site_lig
+    s = (f"parm {_rel(cfg.strip_prmtop, cfg.work)}\n"
+         f"trajin {_rel(frame, cfg.work)} 1 1 1\n"
+         f"mask ({lig}<:{cfg.site_radius:g})&!({lig}) "
+         f"maskout {_rel(out, cfg.work)}\n"
+         "run\nquit\n")
+    _cpptraj(cfg, "01b_site", s, tag="binding site")
+
+    near = set(parse_mask_residues(out))
+    cfg.site_residues = [r for r in t.protein if r in near]
+    if len(cfg.site_residues) < SITE_MIN_RES:
+        LOG.warning(
+            "analyze: the binding site ended up with %d protein residue(s) "
+            "closer than %.1f A to the ligand: not enough to define a local "
+            "frame, skipping the RMSD referred to the site. If the ligand is on "
+            "the surface or at an interface, raise --site-radius or pass the "
+            "residues with --site-residues.",
+            len(cfg.site_residues), cfg.site_radius)
+        cfg.site_residues = []
+        return
+
+    LOG.info("analyze: binding site -> %d residues closer than %.1f A to the "
+             "ligand: %s", len(cfg.site_residues), cfg.site_radius,
+             ", ".join(_res_name(cfg, r) for r in cfg.site_residues[:15])
+             + (" ..." if len(cfg.site_residues) > 15 else ""))
+    cache.write_text(
+        ",".join(map(str, cfg.site_residues))
+        + f"\n# residues closer than {cfg.site_radius:g} A to the ligand "
+          f"{site_lig} in the reference. Delete it (or run with --force) "
+          "to recompute it.\n",
+        encoding="utf-8", newline="\n")
+    write_fingerprint(cache, src)
+
+
+def netcdf_atoms(path: Path) -> int | None:
+    """How many atoms a NetCDF trajectory has, reading only the header.
+
+    It is needed to detect the trajectories written with `ntwprt`, which carry
+    ONLY the solute: loading them with the full topology makes cpptraj abort
+    with 'Number of atoms in NetCDF file (7483) does not match ... (60903)'.
+
+    The classic NetCDF format (CDF-1 and CDF-2) is parsed, which is what AMBER
+    writes, and only up to the list of dimensions -which is at the beginning- so
+    it does not matter that the file weighs 18 GB. No dependencies: netCDF4 is
+    not in the environment and it is not worth pulling it in to read one
+    integer.
+
+    Format: 'CDF' + version(1B) + numrecs(4B) + NC_DIMENSION tag (0x0A) +
+    nelems(4B) + per dimension: name length(4B) + name (padded to 4) +
+    size(4B). All big-endian."""
+    import struct
+    try:
+        with open(path, "rb") as fh:
+            head = fh.read(4096)
+    except OSError:
+        return None
+    if len(head) < 16 or head[:3] != b"CDF" or head[3] not in (1, 2):
+        return None
+    off = 8                                   # magic (4) + numrecs (4)
+    tag, nelems = struct.unpack_from(">ii", head, off)
+    off += 8
+    if tag != 0x0A:                           # NC_DIMENSION
+        return None
+    for _ in range(nelems):
+        if off + 4 > len(head):
+            return None
+        (length,) = struct.unpack_from(">i", head, off)
+        off += 4
+        name = head[off:off + length]
+        off += length + (-length % 4)         # padded to a multiple of 4
+        if off + 4 > len(head):
+            return None
+        (size,) = struct.unpack_from(">i", head, off)
+        off += 4
+        if name == b"atom":
+            return size
+    return None
+
+
+def _rel(p: Path, work: Path) -> str:
+    """Path for a cpptraj .in: relative to the work dir when possible.
+
+    cpptraj runs with cwd=work and its parser does not handle quotes, so paths
+    with spaces have to be avoided; relative and short is the safest."""
+    p = Path(p)
+    try:
+        return str(p.resolve().relative_to(Path(work).resolve())).replace(
+            "\\", "/")
+    except ValueError:
+        return str(p).replace("\\", "/")
+
+
+def _header(cfg: AnaCfg, *, with_ref: bool = True) -> str:
+    """Common header of the analysis .in files: stripped topology + reference."""
+    h = f"parm {_rel(cfg.strip_prmtop, cfg.work)}\n"
+    if with_ref and cfg.ref is not None:
+        h += f"reference {_rel(cfg.strip_ref, cfg.work)} [ini]\n"
+    return h
+
+
+def _trajin_all(cfg: AnaCfg) -> str:
+    return "".join(f"trajin {_rel(cfg.strip_traj(i), cfg.work)}\n"
+                   for i in range(1, cfg.n_reps + 1))
+
+
+def _ref_tag(cfg: AnaCfg) -> str:
+    """How to refer to the reference in an 'rms' action."""
+    return "ref [ini]" if cfg.ref is not None else "first"

@@ -1,0 +1,268 @@
+#!/usr/bin/env python
+"""OpenMM MD equivalent to the molechestra protocol (generated automatically).
+
+    python run_md.py            # everything: minimisation -> heating -> eq -> production
+    python run_md.py --rep 2    # another replica (another seed)
+
+OpenMM reads AMBER prmtop/inpcrd directly, so there is NO conversion in
+between: the force field parameters are exactly the same files pmemd uses.
+
+WHAT IS NOT IDENTICAL TO AMBER (read before comparing numbers)
+--------------------------------------------------------------
+* The integrator. `LangevinMiddleIntegrator` (BAOAB scheme) is not the same
+  algorithm as AMBER's `ntt=3`. Both sample the canonical ensemble at the same
+  temperature, but the trajectories diverge from the first step and comparing
+  them frame by frame makes no sense.
+* PME. The default tolerance of OpenMM and that of AMBER do not match, so the
+  electrostatic energies differ in the last digit.
+__BAROSTAT_NOTE__
+* The long-range dispersion correction is switched on (as in AMBER).
+
+In short: it serves to REPRODUCE THE PROTOCOL in another engine, not to
+reproduce a run. If you are going to publish both together, declare both
+engines.
+"""
+import argparse
+import sys
+from pathlib import Path
+
+try:
+    import openmm as mm
+    from openmm import app, unit
+except ImportError:                                  # OpenMM < 7.6
+    try:
+        import simtk.openmm as mm
+        from simtk.openmm import app
+        from simtk import unit
+    except ImportError:
+        sys.exit("OpenMM is missing: conda install -c conda-forge openmm")
+
+# ---- protocol parameters (the ones molechestra used) ---------------------------
+PRMTOP = "__PRMTOP__"
+INPCRD = "__INPCRD__"
+TEMP = __TEMP__ * unit.kelvin
+DT = __DT__ * unit.picoseconds
+GAMMA = __GAMMA__ / unit.picosecond          # Langevin friction
+CUTOFF = __CUTOFF__ * unit.nanometer       # heating, equilibration, production
+MIN_CUTOFF = __MIN_CUTOFF__ * unit.nanometer   # the minimisations (mini.in)
+PRESSURE = 1.0 * unit.bar
+MCBARINT = __MCBARINT__                      # steps between barostat attempts
+HEAT_STEPS = __HEAT_STEPS__
+HEAT_FROM = __HEAT_FROM__                    # K, start of the heating
+HEAT_TO = __HEAT_TO__                        # K, end of the heating ramp
+#: steps of eq1 over which the temperature goes from HEAT_TO to TEMP
+#: (0 = eq1 already at TEMP: a soluble system heats to TEMP in heat.in)
+EQ1_RAMP_STEPS = __EQ1_RAMP_STEPS__
+EQ_STEPS = __EQ_STEPS__                      # per stage
+EQ_WEIGHTS = __EQ_PESOS__                    # kcal/mol/A^2, one per stage
+PROD_STEPS = __PROD_STEPS__
+NTWX = __NTWX__                              # steps between frames
+SEEDS = __SEEDS__
+#: True if the prmtop ALREADY comes with repartitioned masses (molechestra tleap --hmr).
+#: In that case they must NOT be repartitioned again here: they are already in the file.
+HMR_IN_PRMTOP = __HMR__
+
+# kcal/mol/A^2 -> kJ/mol/nm^2
+K_RESTRAINT = 4.184 * 100.0
+
+#: the atoms AMBER's restraintmask selects in this prmtop (0-based, inclusive
+#: ranges), worked out by molechestra from the prmtop itself:
+#:   __MASK__
+#: i.e. the solute plus the O of the kept crystal waters. They are given as
+#: indices and not as residue names because OpenMM renames residues when it
+#: reads a prmtop (WAT -> HOH, Na+ -> NA ...).
+RESTRAINED_RANGES = __RESTRAINED__
+#: lipids of a bilayer: restrained ONLY in the minimisations whose flag in
+#: MINI_STAGES is True (md-inputs: mini1/mini2 hold them, mini3 on frees
+#: them, after Amber tutorial 38). Empty for a soluble system.
+LIPID_RANGES = __LIPID_RANGES__
+#: (restraint weight kcal/mol/A^2, lipids held?) of each minimisation
+MINI_STAGES = __MINI_STAGES__
+
+
+def restrained_indices(n_atoms, ranges=None):
+    """0-based indices of the restrained atoms (= AMBER's restraintmask)."""
+    out = []
+    for first, last in (RESTRAINED_RANGES if ranges is None else ranges):
+        if last >= n_atoms:
+            raise SystemExit(f"restrained atom {last} does not exist: this "
+                             f"run_md.py was written for another prmtop")
+        out.extend(range(first, last + 1))
+    return out
+
+
+def build(prmtop, hmr_already_done):
+    """System with PME, SHAKE on the H and dispersion correction."""
+    kw = dict(nonbondedMethod=app.PME, nonbondedCutoff=MIN_CUTOFF,
+              constraints=app.HBonds, rigidWater=True)
+    if not hmr_already_done and DT > 0.0025 * unit.picoseconds:
+        # dt > 2.5 fs without repartitioned masses is unstable
+        kw["hydrogenMass"] = 3.024 * unit.amu
+    return prmtop.createSystem(**kw)
+
+
+def add_restraints(system, positions, indices, k_kcal, name="k"):
+    """Harmonic positional restraints = AMBER's ntr/restraintmask.
+
+    It returns the index of the force so that its constant can be changed
+    between stages without rebuilding the system."""
+    force = mm.CustomExternalForce(
+        f"{name}*periodicdistance(x, y, z, x0, y0, z0)^2")
+    force.addGlobalParameter(name, k_kcal * K_RESTRAINT *
+                             unit.kilojoule_per_mole / unit.nanometer**2)
+    for name in ("x0", "y0", "z0"):
+        force.addPerParticleParameter(name)
+    for i in indices:
+        force.addParticle(int(i), positions[i].value_in_unit(unit.nanometer))
+    return system.addForce(force)
+
+
+def set_cutoff(sim, system, cutoff):
+    """Changes the real-space cutoff of every nonbonded force between
+    stages (AMBER: cut= of each .in). The Context only sees a change of the
+    System after reinitialize(); preserveState keeps positions, velocities and
+    the restraint constants."""
+    changed = False
+    for f in system.getForces():
+        if isinstance(f, (mm.NonbondedForce, mm.CustomNonbondedForce)):
+            if abs(f.getCutoffDistance().value_in_unit(unit.nanometer)
+                   - cutoff.value_in_unit(unit.nanometer)) > 1e-9:
+                f.setCutoffDistance(cutoff)
+                changed = True
+    if changed:
+        sim.context.reinitialize(preserveState=True)
+        print(f"cutoff -> {cutoff}")
+
+
+def set_temperature(sim, integrator, t_kelvin):
+    """Target temperature of the thermostat AND of a Monte Carlo barostat
+    already in the Context: the barostat keeps its own temperature parameter
+    (OpenMM API: "the name of the parameter which stores the current
+    temperature at which the system is being maintained"), used in the
+    acceptance of its moves, and does not read the integrator's."""
+    integrator.setTemperature(t_kelvin * unit.kelvin)
+    name = __BARO_CLASS__.Temperature()
+    if name in set(sim.context.getParameters()):
+        sim.context.setParameter(name, t_kelvin)
+
+
+def ramp(sim, integrator, t_from, t_to, steps, n=__RAMP_CHUNKS__):
+    """Linear temperature ramp t_from -> t_to (K) over `steps` steps, in n
+    stages (AMBER: an &wt TEMP0 ramp moves the target every step)."""
+    n = max(min(n, steps), 1)
+    done = 0
+    for j in range(n):
+        set_temperature(sim, integrator,
+                        t_from + (t_to - t_from) * (j + 1) / n)
+        chunk = steps * (j + 1) // n - done
+        if chunk:
+            sim.step(chunk)
+        done += chunk
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--rep", type=int, default=1, help="replica number")
+    # --plataforma is kept as an alias for scripts written before the
+    # translation
+    ap.add_argument("--platform", "--plataforma", dest="platform", default=None,
+                    help="CUDA | OpenCL | CPU (default: the best available)")
+    args = ap.parse_args()
+
+    rep = Path(f"rep{args.rep}")
+    rep.mkdir(exist_ok=True)
+    seed = SEEDS[(args.rep - 1) % len(SEEDS)]
+
+    prmtop = app.AmberPrmtopFile(PRMTOP)
+    inpcrd = app.AmberInpcrdFile(INPCRD)
+    system = build(prmtop, HMR_IN_PRMTOP)
+
+    # the same atoms as AMBER's restraintmask (see RESTRAINED_RANGES)
+    solute = restrained_indices(system.getNumParticles())
+    print(f"restrained: {len(solute)} atoms out of "
+          f"{system.getNumParticles()}")
+
+    add_restraints(system, inpcrd.positions, solute,
+                   EQ_WEIGHTS[0] if EQ_WEIGHTS else 1.0)
+    lipids = (restrained_indices(system.getNumParticles(), LIPID_RANGES)
+              if LIPID_RANGES else [])
+    if lipids:
+        add_restraints(system, inpcrd.positions, lipids, 0.0, name="k_lip")
+        print(f"lipids restrained in the first minimisations: {len(lipids)} "
+              "atoms")
+    # NOTE: the barostat does NOT go in yet. molechestra's heat.in is NVT (ntb=1,
+    # ntp=0) and only the equilibration switches to NPT; if the barostat were
+    # active during the heating, this script would not run the same protocol.
+    # It is added further down, after heating.
+
+    integrator = mm.LangevinMiddleIntegrator(TEMP, GAMMA, DT)
+    integrator.setRandomNumberSeed(seed)
+    platform = (mm.Platform.getPlatformByName(args.platform)
+                if args.platform else None)
+    sim = app.Simulation(prmtop.topology, system, integrator, platform)
+    sim.context.setPositions(inpcrd.positions)
+    if inpcrd.boxVectors is not None:
+        sim.context.setPeriodicBoxVectors(*inpcrd.boxVectors)
+    print("platform:", sim.context.getPlatform().getName())
+
+    def k(value):
+        sim.context.setParameter("k", value * K_RESTRAINT)
+
+    def k_lip(value):
+        if lipids:
+            sim.context.setParameter("k_lip", value * K_RESTRAINT)
+
+    # ---- minimisation (like mini1/2/3) ----
+    for weight, lipids_held in MINI_STAGES:
+        k(weight)
+        k_lip(weight if lipids_held else 0.0)
+        sim.minimizeEnergy(maxIterations=2500)
+        print(f"minimisation with restraints {weight} kcal/mol: done")
+    k_lip(0.0)
+    set_cutoff(sim, system, CUTOFF)
+
+__HEAT_BLOCK__
+    # ---- from here on, NPT ----
+    __BAROSTAT__
+    sim.context.reinitialize(preserveState=True)
+    print("__BAROSTAT_MSG__ switched on (equilibration and production are NPT)")
+
+    # ---- stepwise equilibration ----
+    for i, weight in enumerate(EQ_WEIGHTS, 1):
+        k(weight)
+        if i == 1 and EQ1_RAMP_STEPS:
+            # the rise to T of a bilayer happens here, under NPT (md-inputs:
+            # &wt TEMP0 HEAT_TO -> TEMP in eq1)
+            ramp(sim, integrator, HEAT_TO, T_FINAL, EQ1_RAMP_STEPS)
+            set_temperature(sim, integrator, T_FINAL)
+            if EQ_STEPS > EQ1_RAMP_STEPS:
+                sim.step(EQ_STEPS - EQ1_RAMP_STEPS)
+            print(f"eq1: ramp {HEAT_TO} -> {T_FINAL} K over "
+                  f"{EQ1_RAMP_STEPS} steps")
+        else:
+            sim.step(EQ_STEPS)
+        print(f"equilibration {i}/{len(EQ_WEIGHTS)} (restraints {weight}): done")__MEMB_EQ_BLOCK__
+
+    # ---- production: no restraints ----
+    k(0.0)
+    sim.reporters.clear()
+    sim.reporters.append(app.DCDReporter(str(rep / "md.dcd"), NTWX))
+    sim.reporters.append(app.StateDataReporter(
+        str(rep / "md.log"), NTWX, step=True, time=True, temperature=True,
+        potentialEnergy=True, totalEnergy=True, density=True, volume=True,
+        speed=True, remainingTime=True, totalSteps=PROD_STEPS))
+    sim.reporters.append(app.CheckpointReporter(str(rep / "md.chk"),
+                                                10 * NTWX))
+    sim.step(PROD_STEPS)
+
+    state = sim.context.getState(getPositions=True, getVelocities=True,
+                                 enforcePeriodicBox=True)
+    with open(rep / "md.xml", "w") as fh:
+        fh.write(mm.XmlSerializer.serialize(state))
+    print(f"production: done -> {rep}/md.dcd")
+    print("The trajectory is DCD; cpptraj and MDAnalysis read it with the same "
+          "prmtop.")
+
+
+if __name__ == "__main__":
+    main()

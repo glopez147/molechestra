@@ -1,0 +1,12 @@
+### FMN 2XOD vs Suhnel
+molechestra: mol2/FMN_2XOD.mol2: 50 atoms, 31 heavy, charge -2.0000
+published: ~/Claude/Projects/mdprep/molechestra/cofactors/published/fmn-suhnel/fmn.off [FMN]: 50 atoms, 31 heavy, charge -2.0000
+isomorphisms: 6; atoms permuted among them: ['O1P', 'O2P', 'O3P'] (terminal phosphate O only); RMS min/max over isomorphisms 0.2021/0.2021
+same number of H per heavy atom: True
+RESULT: n=31 united atoms, RMS 0.202 e, max |dq| 0.456 e on C2 (pub) = C2 (molechestra): molechestra +1.005 vs pub +0.549
+  worst 8: C2/C2 +0.456, C4/C4 +0.401, C4A/C4A -0.374, N1/N1 -0.366, N3/N3 -0.316, C4'/C4' +0.306, C10/C10 +0.298, C5'/C5' -0.259
+  per group (united charge: molechestra | published | delta):
+    phosphate 1 (1 P)            n= 5   -2.065 |  -2.139 |  +0.074   (intra RMS 0.070)
+    base isoalloxazine           n=18   -0.235 |  -0.254 |  +0.019   (intra RMS 0.239)
+    ribityl                      n= 8   +0.300 |  +0.394 |  -0.093   (intra RMS 0.162)
+  total charge: molechestra -2.0000 | published -2.0000

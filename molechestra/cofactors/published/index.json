@@ -1,0 +1,173 @@
+{
+  "_comment": [
+    "Index of the PUBLISHED parameter packages that come with mdprep.",
+    "ParamLibrary.find_cofactor() reads them, so they are used directly with",
+    "'--cofactor <name>' without registering anything. The provenance, the",
+    "level of theory and the traps of each set are in README.md, which has to",
+    "be read before using them in production.",
+    "'files' are paths relative to this folder. 'lib_resname' is the name of",
+    "the unit the file defines (NOT the PDB code: see the traps in the",
+    "README). 'n_atoms' and 'charge' are verified by counting atoms and adding",
+    "up the charges of the file, not read off the header.",
+    "'ff_origin' is the force field family each set was developed on. tleap warns when it is combined with ff14SB/ff19SB: mixing them is common practice but IT HAS TO BE DECLARED in the methods section."
+  ],
+  "packages": [
+    {
+      "name": "nadph-ryde",
+      "species": "NDP",
+      "description": "NADPH (2'-phosphate deprotonated) - Ryde, RESP/RHF/6-31G*",
+      "files": {
+        "prep": "nad-ryde/nadph.prep",
+        "frcmod": "nad-ryde/nad.frcmod",
+        "map": "../nadph.map"
+      },
+      "lib_resname": "NPH",
+      "charge": -4,
+      "n_atoms": 74,
+      "reactive": "C4N",
+      "recommended": true,
+      "citation": "U. Ryde, Proteins 21 (1995) 40-50; N. Holmberg, U. Ryde, L. Bulow, Protein Eng. 12 (1999) 851-856",
+      "note": "RECOMMENDED for NADPH: the same 74 atoms and charge -4 as the one mdprep generates, but with published RESP charges instead of AM1-BCC. The .prep also brings the unit NP3 (NADPH with the 2'-phosphate protonated, charge -3): to use that one, --cofactor-lib-resname NP3. Developed for ff94; it is used with ff14SB (a documented inconsistency, declare it in the methods).",
+      "ff_origin": "ff94"
+    },
+    {
+      "name": "nadp-ryde",
+      "species": "NAP",
+      "description": "NADP+ (oxidised) - Ryde, RESP/RHF/6-31G*",
+      "files": {
+        "prep": "nad-ryde/nadp+.prep",
+        "frcmod": "nad-ryde/nad.frcmod",
+    "map": "../nadph.map"
+      },
+      "lib_resname": "NPD",
+      "charge": -3,
+      "n_atoms": 73,
+      "reactive": "C4N",
+      "recommended": true,
+      "citation": "N. Holmberg, U. Ryde, L. Bulow, Protein Eng. 12 (1999) 851-856",
+      "note": "OXIDISED NADP. The .prep also brings NP2 (charge -2, 2'-phosphate protonated).",
+      "ff_origin": "ff94"
+    },
+    {
+      "name": "nadh-ryde",
+      "species": "NAI",
+      "description": "NADH (reduced) - Ryde, RESP/RHF/6-31G*",
+      "files": {
+        "prep": "nad-ryde/nadh.prep",
+        "frcmod": "nad-ryde/nad.frcmod",
+    "map": "../nad.map"
+      },
+      "lib_resname": "NAH",
+      "charge": -2,
+      "n_atoms": 71,
+      "reactive": "C4N",
+      "recommended": true,
+      "citation": "U. Ryde, Proteins 21 (1995) 40-50",
+      "note": "REDUCED NAD. The PDB code of this species is NAI.",
+      "ff_origin": "ff94"
+    },
+    {
+      "name": "nad-ryde",
+      "species": "NAD",
+      "description": "NAD+ (oxidised) - Ryde, RESP/RHF/6-31G*",
+      "files": {
+        "prep": "nad-ryde/nad+.prep",
+        "frcmod": "nad-ryde/nad.frcmod",
+    "map": "../nad.map"
+      },
+      "lib_resname": "NAD",
+      "charge": -1,
+      "n_atoms": 70,
+      "reactive": "C4N",
+      "recommended": true,
+      "citation": "U. Ryde, Protein Sci. 4 (1995) 1124-1132",
+      "note": "OXIDISED NAD. Here the unit name does match the PDB code.",
+      "ff_origin": "ff94"
+    },
+    {
+      "name": "nadh-walker",
+      "species": "NAI",
+      "description": "NADH - Walker, RESP + bonded terms from CHARMM (Pavelites)",
+      "files": {
+        "lib": "nad-walker/NADH.lib",
+        "frcmod": "nad-walker/frcmod.NADH"
+      },
+      "lib_resname": "NAD",
+      "charge": -2,
+      "n_atoms": 71,
+      "reactive": "C4N",
+      "recommended": false,
+      "citation": "Walker, de Souza, Mercer, Gould, Klug, J. Phys. Chem. B 106 (2002) 11658-11665; Pavelites et al., J. Comput. Chem. 18 (1997) 221",
+      "note": "TRAP: the file is called NADH.lib but the unit it defines is called 'NAD'. It is NADH (reduced, 71 atoms, charge -2), NOT NAD+. Validated against the reorganisation energy of LADH+NADH (13 % of the experiment). For ff94/ff99.",
+      "ff_origin": "ff94/ff99"
+    },
+    {
+      "name": "nad-walker",
+      "species": "NAD",
+      "description": "NAD+ - Walker, RESP + bonded terms from CHARMM (Pavelites)",
+      "files": {
+        "lib": "nad-walker/NAD+.lib",
+        "frcmod": "nad-walker/frcmod.NAD+"
+      },
+      "lib_resname": "NDP",
+      "charge": -1,
+      "n_atoms": 70,
+      "reactive": "C4N",
+      "recommended": false,
+      "citation": "Walker, de Souza, Mercer, Gould, Klug, J. Phys. Chem. B 106 (2002) 11658-11665; Pavelites et al., J. Comput. Chem. 18 (1997) 221",
+      "note": "BIG TRAP: the file is called NAD+.lib but the unit it defines is called 'NDP', which in the PDB is the code of NADPH. This is NAD+ (oxidised, 70 atoms, charge -1), NOT NADPH. For ff94/ff99.",
+      "ff_origin": "ff94/ff99"
+    },
+    {
+      "name": "fmn-suhnel",
+      "species": "FMN",
+      "description": "oxidised FMN - Suhnel, RESP (parm94)",
+      "files": {
+        "lib": "fmn-suhnel/fmn.off"
+      },
+      "lib_resname": "FMN",
+      "charge": -2,
+      "n_atoms": 50,
+      "reactive": "N5",
+      "recommended": false,
+      "citation": "see http://amber.manchester.ac.uk/cof/fmn_inf.html",
+      "note": "The frcfld that comes with it (fmn-suhnel/fmn.frcfld) is NOT a frcmod: it is a COMPLETE parm94 force field (580 lines). It is deliberately not registered here, so that it is not loaded by accident with loadamberparams. The FMN terms have to be taken out of it by hand.",
+      "ff_origin": "parm94"
+    },
+    {
+      "name": "fadh-stuchebrukhov",
+      "species": "FDA",
+      "description": "FADH(-) (REDUCED anionic flavin) - Stuchebrukhov, RESP/HF/6-31G*",
+      "files": {
+        "lib": "fadh-stuchebrukhov/FADH-.lib"
+      },
+      "lib_resname": "FAD",
+      "charge": -1,
+      "n_atoms": 85,
+      "reactive": "N5",
+      "recommended": false,
+      "withdrawn": "the charges of FADH-.lib add up to -0.997 but the species (pyrophosphate -2 + reduced anionic flavin -1) is -3, and the isoalloxazine adds up to +0.65 against -1.09 of our own RESP HF/6-31G(d) on 3DK9 (F119, 2026-11-12). Reviewed against the source on 2026-11-12: the entry (http://amber.manchester.ac.uk/cof/FADH-_inf.html, down today; read on web.archive.org, snapshot 20251215144543) only says 'HF/6-31G* RESP charges used for FADH(-)' and declares neither a total charge nor a protonation; the .lib archived there (20251215140954) is identical to the one in the repository, so the defect is the original's; the paper (JACS 2000, doi 10.1021/ja993784t) is closed access and could not be read. The topology of the .lib is FADH- -3 (no H on the phosphates, N1 without H, N3 and N5 with H); the pyrophosphate adds up to -2.08 and the adenosine to 0.01: the extra +2 sit in the flavin half (isoalloxazine +0.65, ribitol +0.42). It stays withdrawn: there is no species that can be declared with these charges.",
+      "citation": "Antony, Medvedev, Stuchebrukhov, J. Am. Chem. Soc. 122 (2000) 1057",
+      "note": "CAREFUL: the unit is called 'FAD' but the molecule is REDUCED ANIONIC FADH(-) (85 atoms; its formal charge is -3, although the charges of the file add up to -1: see 'withdrawn'). The oxidised FAD of the PDB has 84 atoms and charge -2. It is NOT a replacement for oxidised FAD. The bonded terms were not fitted with QM (only the charges). The .frcfld that comes with it is a complete parm94 force field, not a frcmod.",
+      "ff_origin": "parm94"
+    },
+    {
+      "name": "nadph-gready",
+      "species": "NDP",
+      "description": "NADPH - Gready (NOT USABLE AS IT IS)",
+      "files": {
+        "prep": "nadp-gready/nadph.prp",
+        "frcmod": "nadp-gready/nadph.frcmod"
+      },
+      "lib_resname": "NRP",
+      "charge": -3,
+      "n_atoms": 75,
+      "reactive": "C4N",
+      "recommended": false,
+      "usable": false,
+      "citation": "Cummins, Ramnarayan, Singh, Gready, J. Am. Chem. Soc. 113 (1991) 8247",
+      "note": "NOT USABLE AS IT IS, it is here only documented: (1) the charges are NOT integer (three fragments ARP -1.183 + DPO -1.487 + NRP -0.240 = -2.91) and the system does not come out neutral; (2) the molecule is split into 3 units that have to be bonded by hand; (3) the frcmod uses 4-letter atom identifiers (the old format) and has to be converted; (4) it was developed for AMBER 3.1 with scee=2.0, not the modern 1.2. For NADPH use 'nadph-ryde'.",
+      "ff_origin": "amber3.1"
+    }
+  ]
+}

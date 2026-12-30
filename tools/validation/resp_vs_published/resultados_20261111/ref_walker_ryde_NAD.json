@@ -1,0 +1,336 @@
+{
+ "etiqueta": "REFERENCIA Walker NAD+ vs Ryde NAD+",
+ "mdprep": "~/Claude/Projects/mdprep/mdprep/cofactors/published/nad-walker/NAD+.lib",
+ "pub": "~/Claude/Projects/mdprep/mdprep/cofactors/published/nad-ryde/nad+.prep",
+ "unidad": "NAD",
+ "n_atomos_mdprep": 70,
+ "n_atomos_pub": 70,
+ "n_unidos": 44,
+ "rms": 0.10821032792290122,
+ "max": 0.430253,
+ "atomo_max_pub": "PA",
+ "atomo_max_mdprep": "P1",
+ "q_total_mdprep": -1.0001020000000005,
+ "q_total_pub": -0.9999999999999997,
+ "isomorfismos": 4,
+ "permutan": [
+  "OPA1",
+  "OPA2",
+  "OPN1",
+  "OPN2"
+ ],
+ "difH": [],
+ "grupos": {
+  "fosfatos 1 (2 P)": {
+   "n": 9,
+   "mdprep": -2.220583,
+   "pub": -2.3856,
+   "delta": 0.1650170000000002,
+   "rms": 0.18247423525984885,
+   "atomos_pub": [
+    "O'N5",
+    "PN",
+    "OPN1",
+    "OPN2",
+    "O3P",
+    "PA",
+    "OPA1",
+    "OPA2",
+    "O'A5"
+   ]
+  },
+  "base adenina": {
+   "n": 10,
+   "mdprep": -0.11808699999999989,
+   "pub": -0.12409999999999999,
+   "delta": 0.006013000000000102,
+   "rms": 0.058283908816241896,
+   "atomos_pub": [
+    "N9A",
+    "C8A",
+    "N7A",
+    "C5A",
+    "C6A",
+    "N6A",
+    "N1A",
+    "C2A",
+    "N3A",
+    "C4A"
+   ]
+  },
+  "base nicotinamida": {
+   "n": 9,
+   "mdprep": 0.767489,
+   "pub": 0.7165000000000001,
+   "delta": 0.05098899999999984,
+   "rms": 0.11139794578447124,
+   "atomos_pub": [
+    "C6N",
+    "C5N",
+    "C4N",
+    "C3N",
+    "C7N",
+    "O7N",
+    "N7N",
+    "C2N",
+    "N1N"
+   ]
+  },
+  "ribosa de nicotinamida": {
+   "n": 8,
+   "mdprep": 0.37596100000000005,
+   "pub": 0.47630000000000006,
+   "delta": -0.10033900000000001,
+   "rms": 0.08655236615988612,
+   "atomos_pub": [
+    "C'N1",
+    "C'N2",
+    "O'N2",
+    "C'N3",
+    "O'N3",
+    "C'N4",
+    "O'N4",
+    "C'N5"
+   ]
+  },
+  "ribosa de adenina": {
+   "n": 8,
+   "mdprep": 0.19511799999999996,
+   "pub": 0.31689999999999996,
+   "delta": -0.121782,
+   "rms": 0.03528300997647453,
+   "atomos_pub": [
+    "C'A5",
+    "C'A4",
+    "O'A4",
+    "C'A3",
+    "O'A3",
+    "C'A2",
+    "O'A2",
+    "C'A1"
+   ]
+  }
+ },
+ "por_atomo": {
+  "C6N": {
+   "mdprep_nombre": "C21",
+   "mdprep": 0.313373,
+   "pub": 0.2613
+  },
+  "C5N": {
+   "mdprep_nombre": "C20",
+   "mdprep": 0.05288699999999999,
+   "pub": -0.0539
+  },
+  "C4N": {
+   "mdprep_nombre": "C19",
+   "mdprep": 0.15139400000000003,
+   "pub": 0.2968
+  },
+  "C3N": {
+   "mdprep_nombre": "C17",
+   "mdprep": -0.045985,
+   "pub": -0.2345
+  },
+  "C7N": {
+   "mdprep_nombre": "C18",
+   "mdprep": 0.64556,
+   "pub": 0.8217
+  },
+  "O7N": {
+   "mdprep_nombre": "O14",
+   "mdprep": -0.550549,
+   "pub": -0.5428
+  },
+  "N7N": {
+   "mdprep_nombre": "N7",
+   "mdprep": -0.02864500000000003,
+   "pub": -0.10659999999999986
+  },
+  "C2N": {
+   "mdprep_nombre": "C16",
+   "mdprep": 0.132048,
+   "pub": 0.19140000000000001
+  },
+  "N1N": {
+   "mdprep_nombre": "N6",
+   "mdprep": 0.097406,
+   "pub": 0.0831
+  },
+  "C'N1": {
+   "mdprep_nombre": "C15",
+   "mdprep": 0.20721499999999998,
+   "pub": 0.3995
+  },
+  "C'N2": {
+   "mdprep_nombre": "C14",
+   "mdprep": 0.292579,
+   "pub": 0.1642
+  },
+  "O'N2": {
+   "mdprep_nombre": "O13",
+   "mdprep": -0.21126300000000003,
+   "pub": -0.19529999999999997
+  },
+  "C'N3": {
+   "mdprep_nombre": "C13",
+   "mdprep": 0.26198,
+   "pub": 0.2637
+  },
+  "O'N3": {
+   "mdprep_nombre": "O12",
+   "mdprep": -0.23547999999999997,
+   "pub": -0.21650000000000003
+  },
+  "C'N4": {
+   "mdprep_nombre": "C12",
+   "mdprep": 0.178568,
+   "pub": 0.2239
+  },
+  "O'N4": {
+   "mdprep_nombre": "O11",
+   "mdprep": -0.3692,
+   "pub": -0.3548
+  },
+  "C'N5": {
+   "mdprep_nombre": "C11",
+   "mdprep": 0.251562,
+   "pub": 0.1916
+  },
+  "O'N5": {
+   "mdprep_nombre": "O10",
+   "mdprep": -0.590561,
+   "pub": -0.5661
+  },
+  "PN": {
+   "mdprep_nombre": "P2",
+   "mdprep": 1.277833,
+   "pub": 1.3729
+  },
+  "OPN1": {
+   "mdprep_nombre": "O8",
+   "mdprep": -0.807507,
+   "pub": -0.8558
+  },
+  "OPN2": {
+   "mdprep_nombre": "O9",
+   "mdprep": -0.807507,
+   "pub": -0.8558
+  },
+  "O3P": {
+   "mdprep_nombre": "O7",
+   "mdprep": -0.418002,
+   "pub": -0.576
+  },
+  "PA": {
+   "mdprep_nombre": "P1",
+   "mdprep": 0.942647,
+   "pub": 1.3729
+  },
+  "OPA1": {
+   "mdprep_nombre": "O1",
+   "mdprep": -0.730357,
+   "pub": -0.8558
+  },
+  "OPA2": {
+   "mdprep_nombre": "O2",
+   "mdprep": -0.730357,
+   "pub": -0.8558
+  },
+  "O'A5": {
+   "mdprep_nombre": "O3",
+   "mdprep": -0.356772,
+   "pub": -0.5661
+  },
+  "C'A5": {
+   "mdprep_nombre": "C1",
+   "mdprep": 0.10861000000000001,
+   "pub": 0.1916
+  },
+  "C'A4": {
+   "mdprep_nombre": "C2",
+   "mdprep": 0.24333500000000002,
+   "pub": 0.2239
+  },
+  "O'A4": {
+   "mdprep_nombre": "O4",
+   "mdprep": -0.392815,
+   "pub": -0.3548
+  },
+  "C'A3": {
+   "mdprep_nombre": "C3",
+   "mdprep": 0.264059,
+   "pub": 0.2637
+  },
+  "O'A3": {
+   "mdprep_nombre": "O5",
+   "mdprep": -0.19683999999999996,
+   "pub": -0.21650000000000003
+  },
+  "C'A2": {
+   "mdprep_nombre": "C4",
+   "mdprep": 0.16130899999999998,
+   "pub": 0.1642
+  },
+  "O'A2": {
+   "mdprep_nombre": "O6",
+   "mdprep": -0.22282400000000008,
+   "pub": -0.19529999999999997
+  },
+  "C'A1": {
+   "mdprep_nombre": "C5",
+   "mdprep": 0.230284,
+   "pub": 0.24009999999999998
+  },
+  "N9A": {
+   "mdprep_nombre": "N1",
+   "mdprep": 0.017819,
+   "pub": -0.0251
+  },
+  "C8A": {
+   "mdprep_nombre": "C6",
+   "mdprep": 0.285304,
+   "pub": 0.3559
+  },
+  "N7A": {
+   "mdprep_nombre": "N2",
+   "mdprep": -0.636127,
+   "pub": -0.6073
+  },
+  "C5A": {
+   "mdprep_nombre": "C7",
+   "mdprep": 0.145792,
+   "pub": 0.0515
+  },
+  "C6A": {
+   "mdprep_nombre": "C8",
+   "mdprep": 0.647257,
+   "pub": 0.7009
+  },
+  "N6A": {
+   "mdprep_nombre": "N3",
+   "mdprep": -0.08643599999999996,
+   "pub": -0.07890000000000008
+  },
+  "N1A": {
+   "mdprep_nombre": "N4",
+   "mdprep": -0.758996,
+   "pub": -0.7615
+  },
+  "C2A": {
+   "mdprep_nombre": "C9",
+   "mdprep": 0.6103050000000001,
+   "pub": 0.6348
+  },
+  "N3A": {
+   "mdprep_nombre": "N5",
+   "mdprep": -0.753252,
+   "pub": -0.6997
+  },
+  "C4A": {
+   "mdprep_nombre": "C10",
+   "mdprep": 0.410247,
+   "pub": 0.3053
+  }
+ }
+}

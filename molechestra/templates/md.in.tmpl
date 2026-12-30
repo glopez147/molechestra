@@ -1,0 +1,10 @@
+Production: {prod_label} (nstlim {nstlim} x dt {dt} ps) [ig is replaced per replica and chunk by run_replicas.sh or continue.sh]
+ &cntrl
+  imin=0, ntx=5, ntpr={ntpr}, ntwr={ntwr}, ntwx={ntwx}, ntwe={ntwe}, nscm=5000,
+  ntf=2, ntc=2, ntb=2, {barostat}
+  nstlim={nstlim}, t=0.0, dt={dt}, cut={cut}, temp0={temp}, {thermostat}
+  irest=1, iwrap={iwrap}, nmropt=0, ioutfm=1, ig=IG_PLACEHOLDER,{ntwprt}
+ &end
+ &ewald
+  ew_type=0, skinnb={skinnb},
+ &end

@@ -1,0 +1,15 @@
+original_pdb SITE.pdb
+group_name SITE
+cut_off 2.6
+ion_ids 1444 1445
+ion_mol2files FE.mol2
+naa_mol2files SUL.mol2
+force_field ff14SB
+water_model TIP3P
+software_version g16
+large_opt 0
+smmodel_chg -3
+lgmodel_chg -3
+smmodel_spin 2
+lgmodel_spin 2
+broken_symmetry 10 1

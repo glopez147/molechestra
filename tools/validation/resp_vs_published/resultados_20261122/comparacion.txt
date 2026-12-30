@@ -1,0 +1,58 @@
+with .mol2 and .prep: 48; comparable: 48 (0 with another protonation, 0 could not be compared)
+
+compound                  n     RMS  max|dq|  where
+clavulanic_acid          14   0.034    0.077  C8/C5
+6apa                     14   0.036    0.084  C8/C8
+sulbactam                15   0.041    0.093  S1/S1
+linezolid                24   0.049    0.118  C9/C14
+amoxicillin              25   0.063    0.139  C5/C14
+sutezolid                24   0.069    0.208  N2/N3
+tazobactam               20   0.074    0.176  S1/S1
+chlorpromazine           21   0.077    0.180  C5/C6
+ciprofloxacin            24   0.079    0.188  C11/C2
+azlocillin               32   0.080    0.184  N2/N1
+cefepime                 32   0.084    0.286  N3/N2
+avibactam                17   0.084    0.159  N2/N3
+benzylpenicillin         23   0.084    0.246  N2/N1
+daunorubicin             38   0.085    0.193  C21/C7
+amitriptyline            21   0.085    0.291  N1/N1
+dicloxacillin            30   0.086    0.197  C13/C4
+cefpirome                35   0.087    0.204  N3/N2
+bal30072                 34   0.091    0.219  N5/N3
+aztreonam                28   0.092    0.287  C2/C3
+bal29880                 28   0.094    0.203  C3/C3
+faropenem                19   0.097    0.279  C6/C5
+enrofloxacin             26   0.098    0.232  C15/C10
+piperacillin             36   0.098    0.271  C2/C11
+ceftazidime              37   0.099    0.232  C8/C9
+ampicillin               24   0.104    0.229  C4/C5
+doxorubicin              39   0.114    0.427  C2/C17
+meropenem2               26   0.115    0.331  C6/C5
+bal19764                 32   0.116    0.342  C3/C12
+tigemonam                28   0.118    0.342  N2/N1
+ticarcillin              25   0.121    0.338  C9/C6
+biapenem                 24   0.122    0.321  C9/C8
+levofloxacin             26   0.122    0.335  C6/C4
+cefoxitin                28   0.123    0.394  C1/C2
+ertapenem                33   0.124    0.319  C14/C10
+nalidixic_acid           17   0.124    0.259  N1/N1
+enoxacin                 23   0.126    0.310  N3/N1
+cefotaxime               30   0.139    0.407  C11/C14
+norfloxacin              23   0.141    0.348  C6/C16
+carumonam                30   0.142    0.428  C8/C9
+oxacillin                28   0.146    0.503  C9/C11
+doripenem                27   0.147    0.381  C9/C8
+imipenem                 20   0.156    0.318  C6/C5
+meropenem                26   0.158    0.366  C15/C11
+carbenicillin            26   0.173    0.483  C10/C7
+mbx2319                  29   0.188    0.440  C18/C11
+ceftobiprole             36   0.190    0.648  N2/N5
+minocycline              33   0.234    0.731  C4/C10
+nocardicin               36   0.251    0.869  C1/C10
+
+AGGREGATE (n = 48 compounds, 1286 united atoms)
+  RMS per compound: median 0.101 e, range 0.034-0.251 e
+  max |dq| per compound: median 0.287 e, range 0.077-0.869 e
+  the worst compound: nocardicin (RMS 0.251 e)
+  the choice of isomorphism moves the RMS by more than 0.01 e in 0 of 48 compounds
+rc=0

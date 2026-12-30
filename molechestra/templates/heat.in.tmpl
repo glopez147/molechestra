@@ -1,0 +1,9 @@
+Heating (NVT) with restraints {restraint_wt} kcal/mol; ramp {t_from}->{t_to} K [ig is replaced per replica and stage by run_replicas.sh]
+ &cntrl
+  imin=0, ntx=1, ntpr={freq}, ntwr={freq}, ntwx={freq}, ntwe={freq}, nscm=5000,
+  ntf=2, ntc=2, ntb=1, ntp=0, nstlim={nstlim}, t=0.0, dt={dt}, cut={cut},
+  tempi={tempi}, temp0={t_to}, {thermostat} ntr=1, nmropt=1,
+  ig=IG_PLACEHOLDER,
+  restraintmask='{mask}', restraint_wt={restraint_wt},
+ &end
+{ewald}{wt} &wt type='END' &end

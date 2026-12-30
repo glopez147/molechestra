@@ -1,0 +1,9 @@
+{
+  "name": "molechestra-manual-docx",
+  "private": true,
+  "description": "MANUAL.md -> MANUAL.docx (ver LEEME.md)",
+  "dependencies": {
+    "docx": "^9.8.1",
+    "marked": "^18.0.14"
+  }
+}

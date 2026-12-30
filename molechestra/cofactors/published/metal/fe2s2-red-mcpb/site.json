@@ -1,0 +1,152 @@
+{
+ "cluster": "FES",
+ "state": "red",
+ "unit": "FSR",
+ "charge": -3.0,
+ "mol2": [
+  [
+   "FSR",
+   "FSR.mol2"
+  ],
+  [
+   "CK1",
+   "CK1.mol2"
+  ],
+  [
+   "CK2",
+   "CK2.mol2"
+  ],
+  [
+   "CK3",
+   "CK3.mol2"
+  ],
+  [
+   "CK4",
+   "CK4.mol2"
+  ]
+ ],
+ "aminoacidos": [
+  "CK1",
+  "CK2",
+  "CK3",
+  "CK4"
+ ],
+ "frcmod": [
+  "FSR.frcmod"
+ ],
+ "tipos": [
+  [
+   "K1",
+   "Fe",
+   "sp3"
+  ],
+  [
+   "K2",
+   "Fe",
+   "sp3"
+  ],
+  [
+   "Ka",
+   "S",
+   "sp3"
+  ],
+  [
+   "Kb",
+   "S",
+   "sp3"
+  ],
+  [
+   "K4",
+   "S",
+   "sp3"
+  ],
+  [
+   "K5",
+   "S",
+   "sp3"
+  ],
+  [
+   "Kc",
+   "S",
+   "sp3"
+  ],
+  [
+   "Kd",
+   "S",
+   "sp3"
+  ]
+ ],
+ "fe_s_r0": {
+  "FE1-S1": 2.3881,
+  "FE1-S2": 2.3891,
+  "FE2-S1": 2.2475,
+  "FE2-S2": 2.2388
+ },
+ "cys": [
+  {
+   "unit": "CK1",
+   "fe": "FE1",
+   "type": "Ka",
+   "resseq": 41,
+   "r0": 2.4954
+  },
+  {
+   "unit": "CK2",
+   "fe": "FE1",
+   "type": "Kb",
+   "resseq": 46,
+   "r0": 2.5035
+  },
+  {
+   "unit": "CK3",
+   "fe": "FE2",
+   "type": "Kc",
+   "resseq": 49,
+   "r0": 2.4535
+  },
+  {
+   "unit": "CK4",
+   "fe": "FE2",
+   "type": "Kd",
+   "resseq": 79,
+   "r0": 2.4248
+  }
+ ],
+ "type_map": {
+  "M1": "K1",
+  "M2": "K2",
+  "Y3": "K4",
+  "Y4": "K5",
+  "Y1": "Ka",
+  "Y2": "Kb",
+  "Y5": "Kc",
+  "Y6": "Kd"
+ },
+ "cita": "Derived with MCPB.py (P. Li, K. M. Merz Jr., J. Chem. Inf. Model. 56 (2016) 599, doi:10.1021/acs.jcim.5b00674) + Psi4 (mdprep mcpb), B3LYP/6-31G*, broken-symmetry determinant for the spin states of A. T. P. Carvalho, M. Swart, J. Chem. Inf. Model. 54 (2014) 613, doi:10.1021/ci400718m (Table 1; [Fe3S4]+ as M_S = 5/2, see the README of metal), on the cluster of a high-resolution ferredoxin (FES: PDB 1CZP; F3S: PDB 7FD1)",
+ "derivacion": {
+  "pdb": "1CZP.pdb",
+  "chain": "A",
+  "qm": {
+   "grupo": "SITE",
+   "metodo": "B3LYP/6-31G*",
+   "psi4": "1.11",
+   "atomos_chico": 36,
+   "activos": 8,
+   "atomos_grande": 110,
+   "puntos_esp": 50710,
+   "optimizado": true,
+   "hessiano": true,
+   "minutos": 755.3,
+   "broken_symmetry": {
+    "hs_mult": 10,
+    "flip": [
+     1
+    ]
+   },
+   "espines_fe_esp": {
+    "107": -3.611,
+    "108": 3.913
+   }
+  }
+ }
+}

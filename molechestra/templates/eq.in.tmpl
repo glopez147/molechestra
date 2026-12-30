@@ -1,0 +1,9 @@
+NPT equilibration {idx}/{n} ({label}); T={temp} K, P=1 atm [ig is replaced per replica and stage by run_replicas.sh]
+ &cntrl
+  imin=0, ntx=5, ntpr={freq}, ntwr={freq}, ntwx={freq}, ntwe={freq}, nscm=5000,
+  ntf=2, ntc=2, ntb=2, {barostat}
+  nstlim={nstlim}, t=0.0, dt={dt}, cut={cut}, temp0={temp}, {thermostat}
+  {restraints}
+  nmropt={nmropt}, irest=1, ig=IG_PLACEHOLDER,
+ &end
+{ewald}{wt}

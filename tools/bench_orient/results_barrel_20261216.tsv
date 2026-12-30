@@ -1,0 +1,9 @@
+stratum	pdbid	residues	opm_tilt	opm_thickness	span_both_planes	error	ppm3_angle	ppm3_flipped	ppm3_dz	ppm3_thick	opm_file_thickness	ppm3_dthick	ppm3_seconds	ppm3_error	mem42_angle	mem42_dz	mem42_energy	mem42_error	mem43_angle	mem43_dz	mem43_energy	mem43_error	mem44_angle	mem44_dz	mem44_energy	mem44_error	mem_seconds	mem_best_seed	mem_best_angle	mem_seed_spread_max	ppm3_vs_mem42
+BB	4fqe	170	2	22.2	True						22.2			RuntimeError: skipped (--skip-ppm3)	12.442	-1.388	469.6268		6.111	-1.813	471.0535		9.239	-1.434	470.848		50.8	42	12.442	7.218	
+BB	7tt2	1328	19	22.0	True						22.0			RuntimeError: skipped (--skip-ppm3)	74.973	82.883	3829.4307		89.203	73.329	3833.1415		75.477	82.85	3829.7878		67.1	42	74.973	17.575	
+BB	6wuh	1037	10	20.2	True						20.2			RuntimeError: skipped (--skip-ppm3)	84.457	85.12	2962.3137		85.729	85.252	2961.6981		78.823	86.069	2962.8109		64.3	43	85.729	8.453	
+BB	4j3o	1554	1	23.8	True						23.8			RuntimeError: skipped (--skip-ppm3)	48.512	-92.604	4451.4534		40.171	-97.143	4450.5622		44.641	-95.818	4451.3496		69.5	43	40.171	10.252	
+BB	7pzf	1041	0	23.8	True						23.8			RuntimeError: skipped (--skip-ppm3)	1.65	0.539	2826.5694		2.081	-0.771	2825.4859		2.211	-0.162	2819.0086		51.1	44	2.211	2.793	
+BB	2ixw	1029	0	24.5	True						24.6			RuntimeError: skipped (--skip-ppm3)	1.232	-0.051	2804.09		0.757	-0.511	2800.065		2.126	-0.765	2813.2915		52.5	43	0.757	3.358	
+BB	6sn4	1518	9	24.2	True						24.2			RuntimeError: skipped (--skip-ppm3)	62.47	79.451	4377.6329		69.066	83.496	4379.5158		63.004	79.229	4375.1533		62.7	44	63.004	8.12	
+BB	7akz	1365	0	24.8	True						24.8			RuntimeError: skipped (--skip-ppm3)	28.742	-5.084	3812.0683		50.066	-8.331	3814.4967		24.743	-11.41	3814.0778		68.1	42	28.742	30.465	

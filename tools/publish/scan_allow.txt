@@ -1,0 +1,26 @@
+# Reviewed false positives of scan_export.py over the public tree (F918).
+# One regular expression per line, matched against the printed hit
+# ("path:line: kind: match :: line"); every allowance carries its reason in
+# the comment that opens its group (tests/test_f916_scan_export.py checks that).
+# Each one names the file AND the match, so a new leak in the same file, or
+# the same placeholder in another file, is still reported.
+#
+# The author's institutional address is the citation metadata, on purpose (F570).
+# The pattern names the institutional domain and not the person (F920): this file
+# is published and audited, and the author's name belongs only in LICENSE and CITATION.cff.
+^CITATION\.cff:\d+: e-mail: [a-z0-9.]+@fq\.edu\.uy ::
+# Public address of the AMBER Parameter Database, quoted where its outage is documented (F235; reviewed as public in F570).
+^(PROJECT\.md|molechestra/cofactors/published/README\.md):\d+: ipv4: 130\.88\.97\.216 ::
+# An EC number in the mmCIF of 5G6R, not an address.
+^tests/fixtures/5G6R\.cif:\d+: ipv4: 1\.5\.1\.48 ::
+# Made-up home directories of the tests of F211 and F292 (bundles and TMPDIR of other machines).
+^tests/test_(f211_public_bundle|dock_gpu_lock_f292)\.py:\d+: home directory: /home/(usuario[123]|someone) ::
+# Test data of the private-path audit itself (F570): made-up homes, profiles, addresses.
+^tests/test_f570_no_private_paths\.py:\d+: home directory: /home/(\.\.\.|alice|usuario2|x) ::
+^tests/test_f570_no_private_paths\.py:\d+: windows profile: C:(\\\\|/)Users(\\\\|/)Alice ::
+^tests/test_f570_no_private_paths\.py:\d+: e-mail: (someone@example\.com|someone@a\.host\.uy|someone\.real@gmail\.com) ::
+^tests/test_f570_no_private_paths\.py:\d+: ipv4: 10\.0\.0\.1 ::
+# Made-up output path of a packmol-memgen log in the membrane tests.
+^tests/test_membrane\.py:\d+: home directory: /home/(x) ::
+# Test data of the scan itself (F916-F918): a made-up home that must be found.
+^tests/test_f916_scan_export\.py:\d+: home directory: /home/(someone|x) ::

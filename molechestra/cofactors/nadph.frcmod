@@ -1,0 +1,19 @@
+PLACEHOLDER - missing NADPH parameters (residue NPH). These are NOT the real ones.
+# Replace it with the frcmod published by Ryde for reduced NADPH.
+# It has to be loaded with 'loadamberparams nadph.frcmod' and cover the atom
+# types of the .prep (nadph.prep) that are not in ff14SB/gaff.
+# Sections expected in a real frcmod: MASS / BOND / ANGLE / DIHE / IMPROPER /
+# NONBON. Here they go empty on purpose, so that the user puts Ryde's values in
+# and no MD is run with invented parameters.
+MASS
+
+BOND
+
+ANGLE
+
+DIHE
+
+IMPROPER
+
+NONBON
+

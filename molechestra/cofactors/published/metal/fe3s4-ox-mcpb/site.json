@@ -1,0 +1,158 @@
+{
+ "cluster": "F3S",
+ "state": "ox",
+ "unit": "F3O",
+ "charge": -2.0,
+ "mol2": [
+  [
+   "F3O",
+   "F3O.mol2"
+  ],
+  [
+   "CV1",
+   "CV1.mol2"
+  ],
+  [
+   "CV2",
+   "CV2.mol2"
+  ],
+  [
+   "CV3",
+   "CV3.mol2"
+  ]
+ ],
+ "aminoacidos": [
+  "CV1",
+  "CV2",
+  "CV3"
+ ],
+ "frcmod": [
+  "F3O.frcmod"
+ ],
+ "tipos": [
+  [
+   "V1",
+   "Fe",
+   "sp3"
+  ],
+  [
+   "V2",
+   "Fe",
+   "sp3"
+  ],
+  [
+   "V3",
+   "Fe",
+   "sp3"
+  ],
+  [
+   "Vc",
+   "S",
+   "sp3"
+  ],
+  [
+   "V4",
+   "S",
+   "sp3"
+  ],
+  [
+   "V5",
+   "S",
+   "sp3"
+  ],
+  [
+   "V6",
+   "S",
+   "sp3"
+  ],
+  [
+   "Vb",
+   "S",
+   "sp3"
+  ],
+  [
+   "V7",
+   "S",
+   "sp3"
+  ],
+  [
+   "Va",
+   "S",
+   "sp3"
+  ]
+ ],
+ "fe_s_r0": {
+  "FE1-S1": 2.2801,
+  "FE1-S2": 2.2583,
+  "FE1-S3": 2.3434,
+  "FE3-S1": 2.2499,
+  "FE3-S3": 2.42,
+  "FE3-S4": 2.2999,
+  "FE4-S2": 2.2545,
+  "FE4-S3": 2.4182,
+  "FE4-S4": 2.2957
+ },
+ "cys": [
+  {
+   "unit": "CV1",
+   "fe": "FE4",
+   "type": "Va",
+   "resseq": 8,
+   "r0": 2.3139
+  },
+  {
+   "unit": "CV2",
+   "fe": "FE3",
+   "type": "Vb",
+   "resseq": 16,
+   "r0": 2.3166
+  },
+  {
+   "unit": "CV3",
+   "fe": "FE1",
+   "type": "Vc",
+   "resseq": 49,
+   "r0": 2.3146
+  }
+ ],
+ "type_map": {
+  "M1": "V1",
+  "M2": "V2",
+  "M3": "V3",
+  "Y2": "V4",
+  "Y3": "V5",
+  "Y4": "V6",
+  "Y6": "V7",
+  "Y7": "Va",
+  "Y5": "Vb",
+  "Y1": "Vc"
+ },
+ "cita": "Derived with MCPB.py (P. Li, K. M. Merz Jr., J. Chem. Inf. Model. 56 (2016) 599, doi:10.1021/acs.jcim.5b00674) + Psi4 (mdprep mcpb), B3LYP/6-31G*, broken-symmetry determinant for the spin states of A. T. P. Carvalho, M. Swart, J. Chem. Inf. Model. 54 (2014) 613, doi:10.1021/ci400718m (Table 1; [Fe3S4]+ as M_S = 5/2, see the README of metal), on the cluster of a high-resolution ferredoxin (FES: PDB 1CZP; F3S: PDB 7FD1)",
+ "derivacion": {
+  "pdb": "7FD1.pdb",
+  "chain": "A",
+  "qm": {
+   "grupo": "SITE",
+   "metodo": "B3LYP/6-31G*",
+   "psi4": "1.11",
+   "atomos_chico": 31,
+   "activos": 10,
+   "atomos_grande": 73,
+   "puntos_esp": 42824,
+   "optimizado": true,
+   "hessiano": true,
+   "minutos": 351.5,
+   "broken_symmetry": {
+    "hs_mult": 16,
+    "flip": [
+     1
+    ]
+   },
+   "espines_fe_esp": {
+    "67": -3.783,
+    "68": 3.884,
+    "69": 3.859
+   }
+  }
+ }
+}

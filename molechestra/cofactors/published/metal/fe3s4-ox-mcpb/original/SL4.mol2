@@ -1,0 +1,12 @@
+@<TRIPOS>MOLECULE
+SL4
+    1     0     1     0     0
+SMALL
+RESP Charge
+ 
+ 
+@<TRIPOS>ATOM
+      1 S          13.5240   15.0000   21.4190 Y6        1 SL4     -0.636561
+@<TRIPOS>BOND
+@<TRIPOS>SUBSTRUCTURE
+     1 SL4         1 TEMP              0 ****  ****    0 ROOT

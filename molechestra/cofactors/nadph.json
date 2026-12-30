@@ -1,0 +1,7 @@
+{
+  "name": "nadph",
+  "lib_resname": "NPH",
+  "charge": -4,
+  "reactive": "C4N",
+  "note": "OBSOLETE since 2026-09-11: Ryde's REAL parameters already come with mdprep. Use  --cofactor nadph-ryde  (see 'mdprep params --list' and cofactors/published/README.md). nadph.prep and nadph.frcmod of this folder are still PLACEHOLDERS and tleap aborts if it sees them; nadph.map IS real and verified (spec 8.3, 48 heavy atoms) and the nadph-ryde package reuses it."
+}

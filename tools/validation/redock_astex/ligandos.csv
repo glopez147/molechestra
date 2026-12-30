@@ -1,0 +1,22 @@
+pdb,lig,resolucion,heavy,rotables,mw,smiles_ccd,carga_ccd,smiles_ph74,carga_ph74,cambio,esqueleto_igual,heavy_ph74,nombre
+1GPK,HUP,2.1,18,0,242.3,C/C=C/1\[C@@H]2CC3=C([C@]1(CC(=C2)C)N)C=CC(=O)N3,0,C/C=C/1\[C@@H]2Cc3c([C@]1(CC(=C2)C)[NH3+])ccc(=O)[nH]3,1,si,si,18,Huperzine A
+1JLA,TNK,2.5,27,7,364.4,CC(C)C1=C(N(C(=O)NC1=O)COCc2ccccc2)Cc3ccccc3,0,CC(C)c1c(n(c(=O)[nH]c1=O)COCc1ccccc1)Cc1ccccc1,0,no,si,27,6-BENZYL-1-BENZYLOXYMETHYL-5-ISOPROPYL URACIL
+1KE5,LS1,2.2,23,4,329.4,CNS(=O)(=O)c1ccc(cc1)N\C=C/2\c3ccccc3NC2=O,0,CNS(=O)(=O)c1ccc(cc1)N/C=C\1/c2ccccc2NC1=O,0,no,si,23,"N-METHYL-4-{[(2-OXO-1,2-DIHYDRO-3H-INDOL-3-YLIDENE)METHYL]AM"
+1KZK,JE2,1.09,41,9,575.7,Cc1ccccc1CNC(=O)[C@@H]2C(SCN2C(=O)[C@H]([C@H](Cc3ccccc3)NC(=O)c4cccc(c4C)O)O)(C)C,0,Cc1ccccc1CNC(=O)[C@@H]1C(SCN1C(=O)[C@H]([C@H](Cc1ccccc1)NC(=O)c1cccc(c1C)O)O)(C)C,0,no,si,41,"(4R)-3-{(2S,3S)-2-hydroxy-3-[(3-hydroxy-2-methylbenzoyl)amin"
+1NAV,IH5,2.5,23,5,355.2,CC(C)c1cc(ccc1O)Oc2c(cc(cc2Cl)CC(=O)O)Cl,0,CC(C)c1cc(ccc1O)Oc1c(cc(cc1Cl)CC(=O)[O-])Cl,-1,si,si,23,"{3,5-DICHLORO-4-[4-HYDROXY-3-(PROPAN-2-YL)PHENOXY]PHENYL}ACE"
+1OPK,P16,1.8,29,4,427.3,CN1c2c(cnc(n2)Nc3cccc(c3)CO)C=C(C1=O)c4c(cccc4Cl)Cl,0,Cn1c2c(cnc(n2)Nc2cccc(c2)CO)cc(c1=O)c1c(cccc1Cl)Cl,0,no,si,29,"6-(2,6-DICHLOROPHENYL)-2-{[3-(HYDROXYMETHYL)PHENYL]AMINO}-8-"
+1OWE,675,1.6,22,3,289.3,[H]/N=C(/c1ccc2cc(ccc2c1)C(=O)Nc3ccccc3)\N,0,[NH2+]=C(c1ccc2cc(ccc2c1)C(=O)Nc1ccccc1)N,1,si,NO,22,6-[(Z)-AMINO(IMINO)METHYL]-N-PHENYL-2-NAPHTHAMIDE
+1PMN,984,2.2,33,7,485.5,CCCn1c(c(nc1C2CCN(CC2)C)c3ccc(c(c3)Cl)Cl)c4ccnc(n4)NC5CC5,0,CCCn1c(c(nc1C1CC[NH+](CC1)C)c1ccc(c(c1)Cl)Cl)c1ccnc(n1)NC1CC1,1,si,si,33,"CYCLOPROPYL-{4-[5-(3,4-DICHLOROPHENYL)-2-[(1-METHYL)-PIPERID"
+1S19,MC9,2.1,30,5,412.6,C[C@H](\C=C\[C@H](C1CC1)O)[C@H]2CC[C@@H]\3[C@@]2(CCC/C3=C\C=C/4\C[C@H](C[C@@H](C4=C)O)O)C,0,C[C@H](/C=C/[C@H](C1CC1)O)[C@H]1CC[C@@H]2[C@@]1(CCC/C/2=C\C=C/1\C[C@H](C[C@@H](C1=C)O)O)C,0,no,si,30,CALCIPOTRIOL
+1SJ0,E4D,1.9,33,6,463.6,c1cc(ccc1[C@@H]2[C@@H](Oc3ccc(cc3S2)O)c4ccc(cc4)OCCN5CCCCC5)O,0,c1cc(ccc1[C@@H]1[C@@H](Oc2ccc(cc2S1)O)c1ccc(cc1)OCC[NH+]1CCCCC1)O,1,si,si,33,"(2S,3R)-2-(4-(2-(PIPERIDIN-1-YL)ETHOXY)PHENYL)-2,3-DIHYDRO-3"
+1T46,STI,1.6,37,7,493.6,Cc1ccc(cc1Nc2nccc(n2)c3cccnc3)NC(=O)c4ccc(cc4)CN5CCN(CC5)C,0,Cc1ccc(cc1Nc1nccc(n1)c1cccnc1)NC(=O)c1ccc(cc1)C[NH+]1CC[NH+](CC1)C,2,si,si,37,4-(4-METHYL-PIPERAZIN-1-YLMETHYL)-N-[4-METHYL-3-(4-PYRIDIN-3
+1TOW,CRZ,2.0,19,4,253.3,c1ccc2c(c1)c3ccccc3n2CCCC(=O)O,0,c1ccc2c(c1)c1ccccc1n2CCCC(=O)[O-],-1,si,si,19,4-(9H-CARBAZOL-9-YL)BUTANOIC ACID
+1UNL,RRC,2.2,26,8,354.5,CC[C@H](CO)Nc1nc(c2c(n1)n(cn2)C(C)C)NCc3ccccc3,0,CC[C@H](CO)Nc1nc(c2c(n1)n(cn2)C(C)C)NCc1ccccc1,0,no,si,26,R-ROSCOVITINE
+1UOU,CMU,2.11,16,2,242.7,[H]/N=C\1/CCCN1CC2=C(C(=O)NC(=O)N2)Cl,0,[NH2+]=C1CCCN1Cc1c(c(=O)[nH]c(=O)[nH]1)Cl,1,si,NO,16,5-CHLORO-6-(1-(2-IMINOPYRROLIDINYL) METHYL) URACIL
+1VCJ,IBA,2.4,25,8,349.4,CCC(CC)Nc1cc(ccc1N2C(=O)CC[C@@]2(CN)CO)C(=O)O,0,CCC(CC)Nc1cc(ccc1N1C(=O)CC[C@@]1(C[NH3+])CO)C(=O)[O-],0,no,si,25,4-[(2R)-2-(AMINOMETHYL)-2-(HYDROXYMETHYL)-5-OXOPYRROLIDIN-1-
+1Y6B,AAX,2.1,34,9,476.6,COc1ccc(cc1Nc2ncc(o2)c3cccc(c3)c4cccnc4)S(=O)(=O)NCC5CC5,0,COc1ccc(cc1Nc1ncc(o1)c1cccc(c1)c1cccnc1)S(=O)(=O)NCC1CC1,0,no,si,34,N-(CYCLOPROPYLMETHYL)-4-(METHYLOXY)-3-({5-[3-(3-PYRIDINYL)PH
+1YVF,PH7,2.5,28,6,438.3,c1ccc(cc1)C(=O)N/C(=C\c2ccc(cc2)Oc3ccccc3Br)/C(=O)O,0,c1ccc(cc1)C(=O)N/C(=C\c1ccc(cc1)Oc1ccccc1Br)/C(=O)[O-],-1,si,si,28,(2Z)-2-(BENZOYLAMINO)-3-[4-(2-BROMOPHENOXY)PHENYL]-2-PROPENO
+1YWR,LI9,1.95,35,6,472.6,C[C@@H](c1ccccc1)Nc2nccc(n2)C3=C(C(=O)N(N3C)C4CCNCC4)c5ccc(cc5)F,0,C[C@@H](c1ccccc1)Nc1nccc(n1)c1c(c(=O)n(n1C)C1CC[NH2+]CC1)c1ccc(cc1)F,1,si,si,35,4-(4-FLUOROPHENYL)-1-METHYL-5-(2-{[(1S)-1-PHENYLETHYL]AMINO}
+1Z95,198,1.8,29,5,430.4,C[C@](CS(=O)(=O)c1ccc(cc1)F)(C(=O)Nc2ccc(c(c2)C(F)(F)F)C#N)O,0,C[C@](CS(=O)(=O)c1ccc(cc1)F)(C(=O)Nc1ccc(c(c1)C(F)(F)F)C#N)O,0,no,si,29,R-BICALUTAMIDE
+2BR1,PFP,2.0,29,7,391.4,COc1ccc(cc1)c2c3c(ncnc3oc2c4ccc(cc4)OC)NCCO,0,COc1ccc(cc1)c1c2c(ncnc2oc1c1ccc(cc1)OC)NCCO,0,no,si,29,"2-[5,6-BIS-(4-METHOXY-PHENYL)-FURO[2,3-D]PYRIMIDIN-4-YLAMINO"
+2BSM,BSM,2.05,27,5,387.8,CCNC(=O)c1c(c([nH]n1)c2cc(c(cc2O)O)Cl)c3ccc(cc3)OC,0,CCNC(=O)c1c(c([nH]n1)c1cc(c(cc1O)O)Cl)c1ccc(cc1)OC,0,no,si,27,"5-(5-CHLORO-2,4-DIHYDROXYPHENYL)-N-ETHYL-4-(4-METHOXYPHENYL)"

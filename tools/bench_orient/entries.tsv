@@ -1,0 +1,45 @@
+# OPM API snapshot sha256=293f47fbca1b473b687494a13f6308bb6f3ef286d18f2e41f8e9ceae1d5f41bf objects=8915 transmembrane=6477 seed=42 max_residues=3000
+stratum	pdbid	residues	subunits	tm_segments	opm_thickness	opm_tilt	opm_tilterror	resolution	membrane	name
+A1	8ex4	417	1	12	31.4	3	1	2.93 EM	Eykaryo. plasma	Sphingosine-1-phosphate transporter SPNS2, inward-facing open (state 1)
+A1	5dsg	392	1	7	34.6	10	1	2.6	Eykaryo. plasma	Muscarinic acetylcholine receptor M4, inactive state, structure 1
+A1	5b2n	263	1	7	32.0	12	0	1.58	Gram-neg. inner	Chloride pumping rhodopsin
+A1	7s0g	893	1	7	31.2	3	1	3.86 EM	Eykaryo. plasma	Beta-1 adrenergic receptor, with heterotrimeric Gi/s chimera
+A1	7tbw	1928	1	14	30.2	7	0	3.1 EM	Eykaryo. plasma	ABCA1 transporter, ATP-bound
+A1	3vg9	733	1	7	31.0	14	2	2.7	Eykaryo. plasma	Adenosine receptor A2a, inactive, with antibody
+A1	5xpr	306	1	7	33.0	9	1	3.6	Eykaryo. plasma	Endothelin B receptor, inactive state, structure 2
+A1	7w6z	404	1	4	27.0	50	1	3.15	Gram-neg. inner	Anti sigma-E protein, RseA, with batimastat
+A1	4m5b	214	1	7	30.8	13	3	1.83	Gram-pos. inner	Nickel/cobalt transporter CbiM, structure 1
+A1	7xz5	1052	1	7	32.4	3	0	3.1 EM	Eykaryo. plasma	Glucose-dependent insulinotropic receptor (GPR119)-Gs-LPC complex
+A2	7qba	2694	2	14	30.4	0	1	3.78 EM	Gram-neg. inner	NosDFY,  with nitrous oxide reductase NosZ
+A2	8f6k	1132	2	12	30.3	11	0	3.46 EM	Gram-neg. inner	Zinc transporter YiiP, H263A/D287A, Fab complex
+A2	7oiu	1683	4	5	30.4	22	7	3.7 EM	Gram-neg. outer	Type IV secretion system complex
+A2	7w7a	1116	2	8	31.0	1	0	3.204	Gram-pos. inner	Heme exporter HrtBA with Mn-protoporphyrin IX
+A2	4mrs	1174	2	12	32.0	0	0	2.35	Gram-neg. inner	ABC transporter related protein
+A2	7xj1	2444	4	24	31.2	1	0	2.93 EM	Eykaryo. plasma	TRPV3 channel, G573S with trpvicin in C2 symmetry
+A2	7v8l	1277	2	8	30.0	5	0	3.5 EM	Gram-neg. inner	LolCDE with RcsF
+A2	6o84	712	2	24	31.0	0	0	3.92 EM	Eykaryo. plasma	Otopetrin-3
+A2	7pru	1164	2	12	29.8	4	1	3.2 EM	Mitochon. inner	CtAtm1 transporter, inward-facing partially occluded
+A2	7m1t	637	2	6	31.2	4	3	3.26	Archaebac.	CNNM magnesium transporter, mutant, with Mg2+-ATP
+BT	3pm0	459	0	0	3.8	79	1	2.7	Endoplasm. reticulum	Cytochrome P450 1B1
+BT	7udy	126	5	5	30.8	4	1	2.4	Undefined	Alpha-helical pentamer QLLL
+BT	6sem	1050	2	2	28.8	2	1	2.8	Mitochon. outer	Ancestral monooxygenase 2, structure 1
+BT	3dan	473	0	0	7.5	64	2	1.8	Vacuole	Plant cytochrome P450 74A (allene oxide synthase)
+BT	5um1	100	4	4	28.6	0	0	1.45	Viral	M2 proton channel of Influenza A, inward-open, crystal structure
+BT	2l5b	31	1	1	29.8	14	11	NMR	Mitochon. outer	Activator of apoptosis harakiri, transmembrane helix
+BT	6l95	54	2	2	22.8	22	4	NMR	Mitochon. outer	Apoptosis regulator BAX, TM dimer
+BT	7w2d	646	3	3	31.2	4	0	3.471	Endoplasm. reticulum	Sigma-1 receptor, closed conformation with S1RA
+BB	4fqe	170	1	12	22.2	2	1	1.93	Gram-neg. outer	Oligogalacturonate-specific porin KdgM
+BB	7tt2	1328	2	15	22.0	19	0	4.2 EM	Gram-neg. outer	BamABCDE, bound to substrate EspP class 3
+BB	6wuh	1037	1	16	20.2	10	0	3.4 EM	Mitochon. outer	SAM complex, monomer, structure 1
+BB	4j3o	1554	1	24	23.8	1	1	3.8	Gram-neg. outer	Usher protein FimD, with FimC-FimF-FimG-FimH, structure 1
+BB	7pzf	1041	3	48	23.8	0	0	1.499	Gram-neg. outer	Porin OmpK36, TD insertion chimera
+BB	2ixw	1029	3	48	24.5	0	0	2.7	Gram-neg. outer	Osmoporin OMPC, isoform 2
+BB	6sn4	1518	1	15	24.2	9	0	9.5 EM	Gram-neg. outer	BamABCDE in nanodisc, ensemble 0-4
+BB	7akz	1365	3	12	24.8	0	0	3.2	Gram-neg. outer	MexAB-OprM complex
+# skipped	A2	5wel	3484 residues > 3000
+# skipped	A2	6nbx	3854 residues > 3000
+# skipped	A2	6ztq	8171 residues > 3000
+# skipped	BT	5kyh	5082 residues > 3000
+# skipped	BT	5z1l	3582 residues > 3000
+# skipped	BB	6w6m	5768 residues > 3000
+# skipped	BB	7kxr	4154 residues > 3000

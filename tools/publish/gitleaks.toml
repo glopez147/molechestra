@@ -1,0 +1,16 @@
+# gitleaks configuration for the exported public tree (F914): the default
+# rules, minus the false positives reviewed on 2026-12-26. Every allowance is
+# a shape of THIS repository's data, not a path, so a real secret in the same
+# file is still reported.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "keys of the parameter library: <name or LIG-InChIKey>-<qmN|qpN>-gaff[2]..."
+regexTarget = "match"
+regexes = ['''key"\s*:\s*"[A-Za-z0-9+-]+-q[mp]\d+-gaff2?''']
+
+[[allowlists]]
+description = "content digests written as provenance (sha256=<64 hex>)"
+regexTarget = "match"
+regexes = ['''sha256=[0-9a-f]{64}''']

@@ -1,0 +1,239 @@
+{
+ "etiqueta": "FMN 2XOD vs Suhnel",
+ "mdprep": "mol2/FMN_2XOD.mol2",
+ "pub": "~/Claude/Projects/mdprep/mdprep/cofactors/published/fmn-suhnel/fmn.off",
+ "unidad": "FMN",
+ "n_atomos_mdprep": 50,
+ "n_atomos_pub": 50,
+ "n_unidos": 31,
+ "rms": 0.20210400156091787,
+ "max": 0.4564299999999999,
+ "atomo_max_pub": "C2",
+ "atomo_max_mdprep": "C2",
+ "q_total_mdprep": -2.0000009999999997,
+ "q_total_pub": -2.0000019999999985,
+ "isomorfismos": 6,
+ "permutan": [
+  "O1P",
+  "O2P",
+  "O3P"
+ ],
+ "difH": [],
+ "grupos": {
+  "fosfato 1 (1 P)": {
+   "n": 5,
+   "mdprep": -2.0650340000000003,
+   "pub": -2.139165,
+   "delta": 0.07413099999999995,
+   "rms": 0.07005873739798622,
+   "atomos_pub": [
+    "O5'",
+    "P",
+    "O1P",
+    "O2P",
+    "O3P"
+   ]
+  },
+  "base isoaloxazina": {
+   "n": 18,
+   "mdprep": -0.23529999999999995,
+   "pub": -0.2543469999999999,
+   "delta": 0.019046999999999925,
+   "rms": 0.23934102427928136,
+   "atomos_pub": [
+    "N1",
+    "C2",
+    "O2",
+    "N3",
+    "C4",
+    "O4",
+    "C4A",
+    "N5",
+    "C5A",
+    "C6",
+    "C7",
+    "C7M",
+    "C8",
+    "C8M",
+    "C9",
+    "C9A",
+    "N10",
+    "C10"
+   ]
+  },
+  "ribitilo": {
+   "n": 8,
+   "mdprep": 0.30033300000000007,
+   "pub": 0.39351000000000014,
+   "delta": -0.09317700000000007,
+   "rms": 0.16223880977243085,
+   "atomos_pub": [
+    "C1'",
+    "C2'",
+    "O2'",
+    "C3'",
+    "O3'",
+    "C4'",
+    "O4'",
+    "C5'"
+   ]
+  }
+ },
+ "por_atomo": {
+  "N1": {
+   "mdprep_nombre": "N1",
+   "mdprep": -0.691358,
+   "pub": -0.325579
+  },
+  "C2": {
+   "mdprep_nombre": "C2",
+   "mdprep": 1.005148,
+   "pub": 0.548718
+  },
+  "O2": {
+   "mdprep_nombre": "O2",
+   "mdprep": -0.687434,
+   "pub": -0.494606
+  },
+  "N3": {
+   "mdprep_nombre": "N3",
+   "mdprep": -0.395543,
+   "pub": -0.07948499999999997
+  },
+  "C4": {
+   "mdprep_nombre": "C4",
+   "mdprep": 0.77434,
+   "pub": 0.373316
+  },
+  "O4": {
+   "mdprep_nombre": "O4",
+   "mdprep": -0.634508,
+   "pub": -0.535554
+  },
+  "C4A": {
+   "mdprep_nombre": "C4A",
+   "mdprep": 0.143884,
+   "pub": 0.51816
+  },
+  "N5": {
+   "mdprep_nombre": "N5",
+   "mdprep": -0.470771,
+   "pub": -0.550376
+  },
+  "C5A": {
+   "mdprep_nombre": "C5A",
+   "mdprep": 0.4862,
+   "pub": 0.362975
+  },
+  "C6": {
+   "mdprep_nombre": "C6",
+   "mdprep": -0.23822799999999997,
+   "pub": -0.08410699999999999
+  },
+  "C7": {
+   "mdprep_nombre": "C7",
+   "mdprep": 0.223433,
+   "pub": 0.048351
+  },
+  "C7M": {
+   "mdprep_nombre": "C7M",
+   "mdprep": -0.04197700000000003,
+   "pub": -0.029580999999999996
+  },
+  "C8": {
+   "mdprep_nombre": "C8",
+   "mdprep": 0.063885,
+   "pub": 0.185713
+  },
+  "C8M": {
+   "mdprep_nombre": "C8M",
+   "mdprep": 0.021806999999999993,
+   "pub": -0.012629000000000001
+  },
+  "C9": {
+   "mdprep_nombre": "C9",
+   "mdprep": -0.03043499999999999,
+   "pub": -0.12697
+  },
+  "C9A": {
+   "mdprep_nombre": "C9A",
+   "mdprep": -0.171755,
+   "pub": -0.007484
+  },
+  "N10": {
+   "mdprep_nombre": "N10",
+   "mdprep": 0.056629,
+   "pub": -0.098907
+  },
+  "C10": {
+   "mdprep_nombre": "C10",
+   "mdprep": 0.351383,
+   "pub": 0.053698
+  },
+  "C1'": {
+   "mdprep_nombre": "C1'",
+   "mdprep": 0.056757,
+   "pub": 0.21385
+  },
+  "C2'": {
+   "mdprep_nombre": "C2'",
+   "mdprep": 0.387827,
+   "pub": 0.253651
+  },
+  "O2'": {
+   "mdprep_nombre": "O2'",
+   "mdprep": -0.282646,
+   "pub": -0.234408
+  },
+  "C3'": {
+   "mdprep_nombre": "C3'",
+   "mdprep": 0.22304200000000002,
+   "pub": 0.22628900000000002
+  },
+  "O3'": {
+   "mdprep_nombre": "O3'",
+   "mdprep": -0.280453,
+   "pub": -0.28662
+  },
+  "C4'": {
+   "mdprep_nombre": "C4'",
+   "mdprep": 0.415171,
+   "pub": 0.10952300000000001
+  },
+  "O4'": {
+   "mdprep_nombre": "O4'",
+   "mdprep": -0.2806199999999999,
+   "pub": -0.20872999999999997
+  },
+  "C5'": {
+   "mdprep_nombre": "C5'",
+   "mdprep": 0.061255000000000004,
+   "pub": 0.319955
+  },
+  "O5'": {
+   "mdprep_nombre": "O5'",
+   "mdprep": -0.549286,
+   "pub": -0.674817
+  },
+  "P": {
+   "mdprep_nombre": "P",
+   "mdprep": 1.47374,
+   "pub": 1.564641
+  },
+  "O1P": {
+   "mdprep_nombre": "O1P",
+   "mdprep": -0.996496,
+   "pub": -1.009663
+  },
+  "O2P": {
+   "mdprep_nombre": "O2P",
+   "mdprep": -0.996496,
+   "pub": -1.009663
+  },
+  "O3P": {
+   "mdprep_nombre": "O3P",
+   "mdprep": -0.996496,
+   "pub": -1.009663
+  }
+ }
+}

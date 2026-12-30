@@ -1,0 +1,12 @@
+@<TRIPOS>MOLECULE
+FE2
+    1     0     1     0     0
+SMALL
+RESP Charge
+ 
+ 
+@<TRIPOS>ATOM
+      1 FE         14.7010   16.6130   20.4200 M2        1 FE2      0.829486
+@<TRIPOS>BOND
+@<TRIPOS>SUBSTRUCTURE
+     1 FE2         1 TEMP              0 ****  ****    0 ROOT

@@ -1,0 +1,105 @@
+!!index array str
+ "CSD"
+!entry.CSD.unit.atoms table  str name  str type  int typex  int resx  int flags  int seq  int elmnt  dbl chg
+ "N" "N" 0 1 131072 1 7 -0.415700
+ "CA" "CX" 0 1 131072 2 6 -0.166079
+ "CB" "c3" 0 1 131072 3 6 -0.484785
+ "SG" "s4" 0 1 131072 4 16 0.297723
+ "C" "C" 0 1 131072 5 6 0.597300
+ "O" "O" 0 1 131072 6 8 -0.567900
+ "OD1" "o" 0 1 131072 7 8 -0.559205
+ "OD2" "o" 0 1 131072 8 8 -0.559205
+ "H" "H" 0 1 131072 9 1 0.271900
+ "HA" "H1" 0 1 131072 10 1 0.119248
+ "H01" "h1" 0 1 131072 11 1 0.233352
+ "H02" "h1" 0 1 131072 12 1 0.233352
+!entry.CSD.unit.atomspertinfo table  str pname  str ptype  int ptypex  int pelmnt  dbl pchg
+ "N" "N" 0 -1 0.0
+ "CA" "CX" 0 -1 0.0
+ "CB" "c3" 0 -1 0.0
+ "SG" "s4" 0 -1 0.0
+ "C" "C" 0 -1 0.0
+ "O" "O" 0 -1 0.0
+ "OD1" "o" 0 -1 0.0
+ "OD2" "o" 0 -1 0.0
+ "H" "H" 0 -1 0.0
+ "HA" "H1" 0 -1 0.0
+ "H01" "h1" 0 -1 0.0
+ "H02" "h1" 0 -1 0.0
+!entry.CSD.unit.boundbox array dbl
+ -1.000000
+ 0.0
+ 0.0
+ 0.0
+ 0.0
+!entry.CSD.unit.childsequence single int
+ 2
+!entry.CSD.unit.connect array int
+ 1
+ 5
+!entry.CSD.unit.connectivity table  int atom1x  int atom2x  int flags
+ 1 2 1
+ 1 9 1
+ 2 3 1
+ 2 5 1
+ 2 10 1
+ 3 4 1
+ 3 11 1
+ 3 12 1
+ 4 7 1
+ 4 8 1
+ 5 6 2
+!entry.CSD.unit.hierarchy table  str abovetype  int abovex  str belowtype  int belowx
+ "U" 0 "R" 1
+ "R" 1 "A" 1
+ "R" 1 "A" 2
+ "R" 1 "A" 3
+ "R" 1 "A" 4
+ "R" 1 "A" 5
+ "R" 1 "A" 6
+ "R" 1 "A" 7
+ "R" 1 "A" 8
+ "R" 1 "A" 9
+ "R" 1 "A" 10
+ "R" 1 "A" 11
+ "R" 1 "A" 12
+!entry.CSD.unit.name single str
+ "CSD"
+!entry.CSD.unit.positions table  dbl x  dbl y  dbl z
+ 49.338000 97.974000 46.919000
+ 50.664000 97.555000 46.520000
+ 50.874000 97.931000 45.067000
+ 50.538000 99.588000 44.367000
+ 51.767000 98.130000 47.380000
+ 52.104000 97.550000 48.406000
+ 50.924000 99.679000 42.907000
+ 49.140000 99.747000 44.438000
+ 49.245000 98.655000 47.686000
+ 50.722000 96.465000 46.656000
+ 51.936000 97.732000 44.861000
+ 50.079000 97.342000 44.587000
+!entry.CSD.unit.residueconnect table  int c1x  int c2x  int c3x  int c4x  int c5x  int c6x
+ 1 5 0 0 0 0
+!entry.CSD.unit.residues table  str name  int seq  int childseq  int startatomx  str restype  int imagingx
+ "CSD" 1 13 1 "p" 0
+!entry.CSD.unit.residuesPdbSequenceNumber array int
+ 0
+!entry.CSD.unit.solventcap array dbl
+ -1.000000
+ 0.0
+ 0.0
+ 0.0
+ 0.0
+!entry.CSD.unit.velocities table  dbl x  dbl y  dbl z
+ 0.0 0.0 0.0
+ 0.0 0.0 0.0
+ 0.0 0.0 0.0
+ 0.0 0.0 0.0
+ 0.0 0.0 0.0
+ 0.0 0.0 0.0
+ 0.0 0.0 0.0
+ 0.0 0.0 0.0
+ 0.0 0.0 0.0
+ 0.0 0.0 0.0
+ 0.0 0.0 0.0
+ 0.0 0.0 0.0

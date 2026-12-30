@@ -1,0 +1,18 @@
+@<TRIPOS>MOLECULE
+FSR
+    4     4     1     0     0
+SMALL
+USER_CHARGES
+
+@<TRIPOS>ATOM
+      1 FE1        -8.2480   17.5180    5.3060 K1        1 FSR       0.808698
+      2 FE2        -5.5070   17.3030    5.2960 K2        1 FSR       0.613937
+      3 S1         -6.9700   15.6320    5.0480 K4        1 FSR      -0.878942
+      4 S2         -6.6780   19.0850    5.7430 K5        1 FSR      -0.607977
+@<TRIPOS>BOND
+     1    1    3 1
+     2    1    4 1
+     3    2    3 1
+     4    2    4 1
+@<TRIPOS>SUBSTRUCTURE
+     1 FSR         1 TEMP              0 ****  ****    0 ROOT

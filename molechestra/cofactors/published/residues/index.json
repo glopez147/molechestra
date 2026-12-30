@@ -1,0 +1,379 @@
+{
+  "_comment": [
+    "Index of the modified amino acids and covalent adducts that mdprep",
+    "PARAMETERISED and that are distributed with the package, so that",
+    "antechamber/sqm do not have to be run again. Unlike ../index.json",
+    "(parameters taken from the literature), mdprep computed these: the full",
+    "recipe, the level of theory and the published alternatives are in",
+    "README.md, which has to be read before using them in production.",
+    "'key' is the library key: it carries the unit, the protonation variant,",
+    "the charge, the force field, the protein ff, a fingerprint of the",
+    "connectivity and the RECIPE VERSION (-rN). If the recipe changes, mdprep",
+    "does NOT reuse what was stored with the previous one.",
+    "'sqm' says how the charges were computed: 'opt' = geometry optimised in",
+    "the gas phase; 'sp' = single point on the crystal geometry (what is used",
+    "from 90 atoms upwards; see F44 in ANALISIS.md).",
+    "'mejor_publicado' points at a published set of a higher level when there",
+    "is one. That one exists does not mean it can be used as it is: read the",
+    "column in the README."
+  ],
+  "residues": [
+    {
+      "key": "CSD-sulfinato-qm1-gaff2-resp-ff14sb-c5c13aed7c-gsp-r3",
+      "unidad": "CSD",
+      "codigo": "CSD",
+      "descripcion": "sulfinic Cys (Cys-SO2-)",
+      "variante": "sulfinato",
+      "carga": -1,
+      "ff": "gaff2",
+      "nivel": "resp",
+      "nivel_desc": "two-stage RESP HF/6-31G(d), the ff14SB level",
+      "charge_model": "resp",
+      "protein_ff": "ff14SB",
+      "n_atomos": 24,
+      "sqm": null,
+      "correccion_carga": 0.0,
+      "frcmod_descartados": 52,
+      "parametrizado_por": "mdprep",
+      "mejor_publicado": "Pedron et al., J Chem Inf Model 2023;63:595 (doi:10.1021/acs.jcim.2c01104) - Lennard-Jones of oxidised Cys only, not charges",
+      "files": {
+        ".mol2": "CSD-sulfinato-qm1-gaff2-resp-ff14sb-c5c13aed7c-gsp-r3/CSD.mol2",
+        ".frcmod": "CSD-sulfinato-qm1-gaff2-resp-ff14sb-c5c13aed7c-gsp-r3/CSD.frcmod",
+        ".lib": "CSD-sulfinato-qm1-gaff2-resp-ff14sb-c5c13aed7c-gsp-r3/CSD.lib"
+      },
+      "qm": {
+        "nivel_teoria": "HF/6-31G*",
+        "ajuste": "2-stage RESP (AmberTools' resp), qwt=[0.0005, 0.001]",
+        "geometria": "none",
+        "grilla": "Merz-Singh-Kollman, shells [1.4, 1.6, 1.8, 2.0], 6.0 points/A^2, 15600 points",
+        "esqueleto_fijado": [
+          "C",
+          "H",
+          "N",
+          "O"
+        ],
+        "psi4": "1.11"
+      }
+    },
+    {
+      "key": "CSO-sulfenico-qp0-gaff2-resp-ff14sb-d10cd4c240-gsp-r3",
+      "unidad": "CSO",
+      "codigo": "CSO",
+      "descripcion": "sulfenic Cys (Cys-SOH)",
+      "variante": "sulfenico",
+      "carga": 0,
+      "ff": "gaff2",
+      "nivel": "resp",
+      "nivel_desc": "two-stage RESP HF/6-31G(d), the ff14SB level",
+      "charge_model": "resp",
+      "protein_ff": "ff14SB",
+      "n_atomos": 24,
+      "sqm": null,
+      "correccion_carga": 0.0,
+      "frcmod_descartados": 53,
+      "parametrizado_por": "mdprep",
+      "mejor_publicado": "Pedron et al., J Chem Inf Model 2023;63:595 (doi:10.1021/acs.jcim.2c01104) - Lennard-Jones of oxidised Cys only, not charges",
+      "files": {
+        ".mol2": "CSO-sulfenico-qp0-gaff2-resp-ff14sb-d10cd4c240-gsp-r3/CSO.mol2",
+        ".frcmod": "CSO-sulfenico-qp0-gaff2-resp-ff14sb-d10cd4c240-gsp-r3/CSO.frcmod",
+        ".lib": "CSO-sulfenico-qp0-gaff2-resp-ff14sb-d10cd4c240-gsp-r3/CSO.lib"
+      },
+      "qm": {
+        "nivel_teoria": "HF/6-31G*",
+        "ajuste": "2-stage RESP (AmberTools' resp), qwt=[0.0005, 0.001]",
+        "geometria": "none",
+        "grilla": "Merz-Singh-Kollman, shells [1.4, 1.6, 1.8, 2.0], 6.0 points/A^2, 15727 points",
+        "esqueleto_fijado": [
+          "C",
+          "H",
+          "N",
+          "O"
+        ],
+        "psi4": "1.11"
+      }
+    },
+    {
+      "key": "FHI-covalente-qm2-gaff2-resp-ff14sb-3da7a42c14-gsp-r3",
+      "unidad": "FHI",
+      "codigo": "HIS",
+      "descripcion": "covalent adduct 8alpha-histidyl-flavin",
+      "variante": "covalente",
+      "carga": -2,
+      "ff": "gaff2",
+      "nivel": "resp",
+      "nivel_desc": "two-stage RESP HF/6-31G(d), the ff14SB level",
+      "charge_model": "resp",
+      "protein_ff": "ff14SB",
+      "n_atomos": 111,
+      "sqm": null,
+      "correccion_carga": 0.0,
+      "frcmod_descartados": 72,
+      "parametrizado_por": "mdprep",
+      "mejor_publicado": null,
+      "files": {
+        ".mol2": "FHI-covalente-qm2-gaff2-resp-ff14sb-3da7a42c14-gsp-r3/FHI.mol2",
+        ".frcmod": "FHI-covalente-qm2-gaff2-resp-ff14sb-3da7a42c14-gsp-r3/FHI.frcmod",
+        ".lib": "FHI-covalente-qm2-gaff2-resp-ff14sb-3da7a42c14-gsp-r3/FHI.lib"
+      },
+      "qm": {
+        "nivel_teoria": "HF/6-31G*",
+        "ajuste": "2-stage RESP (AmberTools' resp), qwt=[0.0005, 0.001]",
+        "geometria": "none",
+        "grilla": "Merz-Singh-Kollman, shells [1.4, 1.6, 1.8, 2.0], 6.0 points/A^2, 55176 points",
+        "esqueleto_fijado": [
+          "C",
+          "H",
+          "N",
+          "O"
+        ],
+        "psi4": "1.11"
+      }
+    },
+    {
+      "key": "FHI-covalente-qm2-gaff2-resp-ff14sb-ab82839923-gsp-r3",
+      "unidad": "FHI",
+      "codigo": "HIS",
+      "descripcion": "covalent adduct 8alpha-histidyl-flavin",
+      "variante": "covalente",
+      "carga": -2,
+      "ff": "gaff2",
+      "nivel": "resp",
+      "nivel_desc": "two-stage RESP HF/6-31G(d), the ff14SB level",
+      "charge_model": "resp",
+      "protein_ff": "ff14SB",
+      "n_atomos": 111,
+      "sqm": null,
+      "correccion_carga": 0.0,
+      "frcmod_descartados": 72,
+      "parametrizado_por": "mdprep",
+      "mejor_publicado": null,
+      "files": {
+        ".mol2": "FHI-covalente-qm2-gaff2-resp-ff14sb-ab82839923-gsp-r3/FHI.mol2",
+        ".frcmod": "FHI-covalente-qm2-gaff2-resp-ff14sb-ab82839923-gsp-r3/FHI.frcmod",
+        ".lib": "FHI-covalente-qm2-gaff2-resp-ff14sb-ab82839923-gsp-r3/FHI.lib"
+      },
+      "qm": {
+        "nivel_teoria": "HF/6-31G*",
+        "ajuste": "2-stage RESP (AmberTools' resp), qwt=[0.0005, 0.001]",
+        "geometria": "none",
+        "grilla": "Merz-Singh-Kollman, shells [1.4, 1.6, 1.8, 2.0], 6.0 points/A^2, 63599 points",
+        "esqueleto_fijado": [
+          "C",
+          "H",
+          "N",
+          "O"
+        ],
+        "psi4": "1.11"
+      }
+    },
+    {
+      "key": "KCX-carbamato-qm1-gaff2-resp-ff14sb-af47749afa-gsp-r3",
+      "unidad": "KCX",
+      "codigo": "KCX",
+      "descripcion": "carbamylated Lys",
+      "variante": "carbamato",
+      "carga": -1,
+      "ff": "gaff2",
+      "nivel": "resp",
+      "nivel_desc": "two-stage RESP HF/6-31G(d), the ff14SB level",
+      "charge_model": "resp",
+      "protein_ff": "ff14SB",
+      "n_atomos": 35,
+      "sqm": null,
+      "correccion_carga": 0.0,
+      "frcmod_descartados": 55,
+      "parametrizado_por": "mdprep",
+      "mejor_publicado": null,
+      "files": {
+        ".mol2": "KCX-carbamato-qm1-gaff2-resp-ff14sb-af47749afa-gsp-r3/KCX.mol2",
+        ".frcmod": "KCX-carbamato-qm1-gaff2-resp-ff14sb-af47749afa-gsp-r3/KCX.frcmod",
+        ".lib": "KCX-carbamato-qm1-gaff2-resp-ff14sb-af47749afa-gsp-r3/KCX.lib"
+      },
+      "qm": {
+        "nivel_teoria": "HF/6-31G*",
+        "ajuste": "2-stage RESP (AmberTools' resp), qwt=[0.0005, 0.001]",
+        "geometria": "none",
+        "grilla": "Merz-Singh-Kollman, shells [1.4, 1.6, 1.8, 2.0], 6.0 points/A^2, 20628 points",
+        "esqueleto_fijado": [
+          "C",
+          "H",
+          "N",
+          "O"
+        ],
+        "psi4": "1.11"
+      }
+    },
+    {
+      "key": "LLP-tipo-I-qm2-gaff2-resp-ff14sb-c9c590761e-gsp-r3",
+      "unidad": "LLP",
+      "codigo": "LLP",
+      "descripcion": "Lys-PLP (internal aldimine)",
+      "variante": "tipo-I",
+      "carga": -2,
+      "ff": "gaff2",
+      "nivel": "resp",
+      "nivel_desc": "two-stage RESP HF/6-31G(d), the ff14SB level",
+      "charge_model": "resp",
+      "protein_ff": "ff14SB",
+      "n_atomos": 54,
+      "sqm": null,
+      "correccion_carga": 0.0,
+      "frcmod_descartados": 60,
+      "parametrizado_por": "mdprep",
+      "mejor_publicado": "Chen et al., Front Mol Biosci 2022;9:886358 (doi:10.3389/fmolb.2022.886358) - HF/6-31G*, four states of the PLP; it comes in Xplor/NAMD format, it has to be converted",
+      "files": {
+        ".mol2": "LLP-tipo-I-qm2-gaff2-resp-ff14sb-c9c590761e-gsp-r3/LLP.mol2",
+        ".frcmod": "LLP-tipo-I-qm2-gaff2-resp-ff14sb-c9c590761e-gsp-r3/LLP.frcmod",
+        ".lib": "LLP-tipo-I-qm2-gaff2-resp-ff14sb-c9c590761e-gsp-r3/LLP.lib"
+      },
+      "qm": {
+        "nivel_teoria": "HF/6-31G*",
+        "ajuste": "2-stage RESP (AmberTools' resp), qwt=[0.0005, 0.001]",
+        "geometria": "none",
+        "grilla": "Merz-Singh-Kollman, shells [1.4, 1.6, 1.8, 2.0], 6.0 points/A^2, 33001 points",
+        "esqueleto_fijado": [
+          "C",
+          "H",
+          "N",
+          "O"
+        ],
+        "psi4": "1.11"
+      }
+    },
+    {
+      "key": "MDO-neutra-qp0-gaff2-resp-ff14sb-3b55ae43ac-gsp-r3",
+      "unidad": "MDO",
+      "codigo": "MDO",
+      "descripcion": "MIO (4-methylidene-imidazol-5-one, Ala-Ser-Gly)",
+      "variante": "neutra",
+      "carga": 0,
+      "ff": "gaff2",
+      "nivel": "resp",
+      "nivel_desc": "two-stage RESP HF/6-31G(d), the ff14SB level",
+      "charge_model": "resp",
+      "protein_ff": "ff14SB",
+      "n_atomos": 34,
+      "sqm": null,
+      "correccion_carga": 0.0,
+      "frcmod_descartados": 38,
+      "parametrizado_por": "mdprep",
+      "mejor_publicado": null,
+      "files": {
+        ".mol2": "MDO-neutra-qp0-gaff2-resp-ff14sb-3b55ae43ac-gsp-r3/MDO.mol2",
+        ".frcmod": "MDO-neutra-qp0-gaff2-resp-ff14sb-3b55ae43ac-gsp-r3/MDO.frcmod",
+        ".lib": "MDO-neutra-qp0-gaff2-resp-ff14sb-3b55ae43ac-gsp-r3/MDO.lib"
+      },
+      "qm": {
+        "nivel_teoria": "HF/6-31G*",
+        "ajuste": "2-stage RESP (AmberTools' resp), qwt=[0.0005, 0.001]",
+        "geometria": "none",
+        "grilla": "Merz-Singh-Kollman, shells [1.4, 1.6, 1.8, 2.0], 6.0 points/A^2, 20368 points",
+        "esqueleto_fijado": [],
+        "psi4": "1.11"
+      }
+    },
+    {
+      "key": "TPQ-anion-qm1-gaff2-resp-ff14sb-7b965ff0dc-gsp-r3",
+      "unidad": "TPQ",
+      "codigo": "TPQ",
+      "descripcion": "topaquinone (TPQ)",
+      "variante": "anion",
+      "carga": -1,
+      "ff": "gaff2",
+      "nivel": "resp",
+      "nivel_desc": "two-stage RESP HF/6-31G(d), the ff14SB level",
+      "charge_model": "resp",
+      "protein_ff": "ff14SB",
+      "n_atomos": 32,
+      "sqm": null,
+      "correccion_carga": 0.0,
+      "frcmod_descartados": 55,
+      "parametrizado_por": "mdprep",
+      "mejor_publicado": null,
+      "files": {
+        ".mol2": "TPQ-anion-qm1-gaff2-resp-ff14sb-7b965ff0dc-gsp-r3/TPQ.mol2",
+        ".frcmod": "TPQ-anion-qm1-gaff2-resp-ff14sb-7b965ff0dc-gsp-r3/TPQ.frcmod",
+        ".lib": "TPQ-anion-qm1-gaff2-resp-ff14sb-7b965ff0dc-gsp-r3/TPQ.lib"
+      },
+      "qm": {
+        "nivel_teoria": "HF/6-31G*",
+        "ajuste": "2-stage RESP (AmberTools' resp), qwt=[0.0005, 0.001]",
+        "geometria": "none",
+        "grilla": "Merz-Singh-Kollman, shells [1.4, 1.6, 1.8, 2.0], 6.0 points/A^2, 20770 points",
+        "esqueleto_fijado": [
+          "C",
+          "H",
+          "N",
+          "O"
+        ],
+        "psi4": "1.11"
+      }
+    }
+  ],
+  "superseded": [
+    {
+      "key": "CSD-sulfinato-qm1-gaff2-abcg2-ff14sb-c5c13aed7c-r3",
+      "nivel": "abcg2",
+      "reemplazada_por": "CSD-sulfinato-qm1-gaff2-resp-ff14sb-c5c13aed7c-gsp-r3",
+      "nivel_nuevo": "resp",
+      "fecha": "2026-09-28T02:53:57",
+      "como_recuperarla": "mdprep all --to param --modres-charges abcg2 ..."
+    },
+    {
+      "key": "CSO-sulfenico-qp0-gaff2-abcg2-ff14sb-d10cd4c240-r3",
+      "nivel": "abcg2",
+      "reemplazada_por": "CSO-sulfenico-qp0-gaff2-resp-ff14sb-d10cd4c240-gsp-r3",
+      "nivel_nuevo": "resp",
+      "fecha": "2026-09-28T02:53:57",
+      "como_recuperarla": "mdprep all --to param --modres-charges abcg2 ..."
+    },
+    {
+      "key": "FHI-covalente-qm2-gaff2-abcg2-ff14sb-3da7a42c14-sp-r3",
+      "nivel": "abcg2",
+      "reemplazada_por": "FHI-covalente-qm2-gaff2-resp-ff14sb-3da7a42c14-gsp-r3",
+      "nivel_nuevo": "resp",
+      "fecha": "2026-09-28T02:53:57",
+      "como_recuperarla": "mdprep all --to param --modres-charges abcg2 ..."
+    },
+    {
+      "key": "FHI-covalente-qm2-gaff2-abcg2-ff14sb-ab82839923-sp-r3",
+      "nivel": "abcg2",
+      "reemplazada_por": "FHI-covalente-qm2-gaff2-resp-ff14sb-ab82839923-gsp-r3",
+      "nivel_nuevo": "resp",
+      "fecha": "2026-09-28T02:53:57",
+      "como_recuperarla": "mdprep all --to param --modres-charges abcg2 ..."
+    },
+    {
+      "key": "KCX-carbamato-qm1-gaff2-abcg2-ff14sb-af47749afa-r3",
+      "nivel": "abcg2",
+      "reemplazada_por": "KCX-carbamato-qm1-gaff2-resp-ff14sb-af47749afa-gsp-r3",
+      "nivel_nuevo": "resp",
+      "fecha": "2026-09-28T02:01:59",
+      "como_recuperarla": "mdprep all --to param --modres-charges abcg2 ..."
+    },
+    {
+      "key": "LLP-tipo-I-qm2-gaff2-abcg2-ff14sb-c9c590761e-r3",
+      "nivel": "abcg2",
+      "reemplazada_por": "LLP-tipo-I-qm2-gaff2-resp-ff14sb-c9c590761e-gsp-r3",
+      "nivel_nuevo": "resp",
+      "fecha": "2026-09-28T02:01:59",
+      "como_recuperarla": "mdprep all --to param --modres-charges abcg2 ..."
+    },
+    {
+      "key": "MDO-neutra-qp0-gaff2-abcg2-ff14sb-3b55ae43ac-r3",
+      "nivel": "abcg2",
+      "reemplazada_por": "MDO-neutra-qp0-gaff2-resp-ff14sb-3b55ae43ac-gsp-r3",
+      "nivel_nuevo": "resp",
+      "fecha": "2026-09-28T02:01:59",
+      "como_recuperarla": "mdprep all --to param --modres-charges abcg2 ..."
+    },
+    {
+      "key": "TPQ-anion-qm1-gaff2-abcg2-ff14sb-7b965ff0dc-r3",
+      "nivel": "abcg2",
+      "reemplazada_por": "TPQ-anion-qm1-gaff2-resp-ff14sb-7b965ff0dc-gsp-r3",
+      "nivel_nuevo": "resp",
+      "fecha": "2026-09-28T02:01:59",
+      "como_recuperarla": "mdprep all --to param --modres-charges abcg2 ..."
+    }
+  ]
+}

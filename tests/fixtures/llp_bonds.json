@@ -1,0 +1,152 @@
+[
+{
+"a1": "N1",
+"a2": "C2",
+"order": 2,
+"aromatic": true
+},
+{
+"a1": "N1",
+"a2": "C6",
+"order": 1,
+"aromatic": true
+},
+{
+"a1": "C2",
+"a2": "C2'",
+"order": 1,
+"aromatic": false
+},
+{
+"a1": "C2",
+"a2": "C3",
+"order": 1,
+"aromatic": true
+},
+{
+"a1": "C3",
+"a2": "O3",
+"order": 1,
+"aromatic": false
+},
+{
+"a1": "C3",
+"a2": "C4",
+"order": 2,
+"aromatic": true
+},
+{
+"a1": "C4",
+"a2": "C4'",
+"order": 1,
+"aromatic": false
+},
+{
+"a1": "C4",
+"a2": "C5",
+"order": 1,
+"aromatic": true
+},
+{
+"a1": "C4'",
+"a2": "NZ",
+"order": 2,
+"aromatic": false
+},
+{
+"a1": "C5",
+"a2": "C6",
+"order": 2,
+"aromatic": true
+},
+{
+"a1": "C5",
+"a2": "C5'",
+"order": 1,
+"aromatic": false
+},
+{
+"a1": "C5'",
+"a2": "OP4",
+"order": 1,
+"aromatic": false
+},
+{
+"a1": "OP4",
+"a2": "P",
+"order": 1,
+"aromatic": false
+},
+{
+"a1": "P",
+"a2": "OP1",
+"order": 2,
+"aromatic": false
+},
+{
+"a1": "P",
+"a2": "OP2",
+"order": 1,
+"aromatic": false
+},
+{
+"a1": "P",
+"a2": "OP3",
+"order": 1,
+"aromatic": false
+},
+{
+"a1": "N",
+"a2": "CA",
+"order": 1,
+"aromatic": false
+},
+{
+"a1": "CA",
+"a2": "CB",
+"order": 1,
+"aromatic": false
+},
+{
+"a1": "CA",
+"a2": "C",
+"order": 1,
+"aromatic": false
+},
+{
+"a1": "CB",
+"a2": "CG",
+"order": 1,
+"aromatic": false
+},
+{
+"a1": "CG",
+"a2": "CD",
+"order": 1,
+"aromatic": false
+},
+{
+"a1": "CD",
+"a2": "CE",
+"order": 1,
+"aromatic": false
+},
+{
+"a1": "CE",
+"a2": "NZ",
+"order": 1,
+"aromatic": false
+},
+{
+"a1": "C",
+"a2": "O",
+"order": 2,
+"aromatic": false
+},
+{
+"a1": "C",
+"a2": "OXT",
+"order": 1,
+"aromatic": false
+}
+]

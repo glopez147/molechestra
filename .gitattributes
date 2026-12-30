@@ -1,0 +1,37 @@
+# The repo is the Linux version: all text in LF, on any PC (also on Windows with
+# core.autocrlf=true). That way git archive and the checkouts do not put CRLF into the
+# remote copies.
+* text=auto eol=lf
+*.docx binary
+*.png binary
+*.pdf binary
+
+# --- publication boundary (F914) ---
+# What `git archive` leaves out of the public repository. The list is NOT
+# written by hand: it mirrors tests/publication_policy.py (INTERNAL_TREES,
+# INTERNAL_FILES, INTERNAL_SUFFIXES), the single source of truth, and
+# tests/test_f914_export_ignore.py fails if the two disagree in either
+# direction. tools/publish/export_public.sh builds the public tree from it.
+# A tree whose name may not be published (SELF_CUT_TREES) is not listed here:
+# it carries a .gitattributes of its own that cuts it (F921).
+/informes export-ignore
+/informes/** export-ignore
+/software_landscape export-ignore
+/software_landscape/** export-ignore
+/f191_census export-ignore
+/f191_census/** export-ignore
+/tools/acceptance export-ignore
+/tools/acceptance/** export-ignore
+/tools/sync export-ignore
+/tools/sync/** export-ignore
+/tools/presentation export-ignore
+/tools/presentation/** export-ignore
+/.claude export-ignore
+/.claude/** export-ignore
+/AGENTES.md export-ignore
+/CLAUDE.md export-ignore
+/Protocolo_pipeline_MD_generalizable.docx export-ignore
+/STATUS.md export-ignore
+*_[Ee][Ss].[Mm][Dd] export-ignore
+*_[Ee][Ss].[Dd][Oo][Cc][Xx] export-ignore
+*_[Ee][Ss].[Tt][Xx][Tt] export-ignore

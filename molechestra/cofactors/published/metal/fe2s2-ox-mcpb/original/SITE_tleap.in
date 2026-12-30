@@ -1,0 +1,49 @@
+source oldff/leaprc.ff14SB
+source leaprc.gaff
+source leaprc.water.tip3p
+addAtomTypes {
+        { "M1"  "Fe" "sp3" }
+        { "M2"  "Fe" "sp3" }
+        { "Y1"  "S" "sp3" }
+        { "Y2"  "S" "sp3" }
+        { "Y3"  "S" "sp3" }
+        { "Y4"  "S" "sp3" }
+        { "Y5"  "S" "sp3" }
+        { "Y6"  "S" "sp3" }
+}
+CM1 = loadmol2 CM1.mol2
+CM2 = loadmol2 CM2.mol2
+CM3 = loadmol2 CM3.mol2
+CM4 = loadmol2 CM4.mol2
+FE1 = loadmol2 FE1.mol2
+FE2 = loadmol2 FE2.mol2
+SL1 = loadmol2 SL1.mol2
+SL2 = loadmol2 SL2.mol2
+loadamberparams frcmod.ions1lm_126_tip3p
+loadamberparams SITE_mcpbpy.frcmod
+mol = loadpdb SITE_mcpbpy.pdb
+bond mol.41.SG mol.99.FE
+bond mol.46.SG mol.99.FE
+bond mol.49.SG mol.100.FE
+bond mol.79.SG mol.100.FE
+bond mol.99.FE mol.101.S
+bond mol.99.FE mol.102.S
+bond mol.100.FE mol.101.S
+bond mol.100.FE mol.102.S
+bond mol.40.C mol.41.N
+bond mol.41.C mol.42.N
+bond mol.45.C mol.46.N
+bond mol.46.C mol.47.N
+bond mol.48.C mol.49.N
+bond mol.49.C mol.50.N
+bond mol.78.C mol.79.N
+bond mol.79.C mol.80.N
+savepdb mol SITE_dry.pdb
+saveamberparm mol SITE_dry.prmtop SITE_dry.inpcrd
+solvatebox mol TIP3PBOX 10.0
+addions mol Na+ 0
+addions mol Cl- 0
+savepdb mol SITE_solv.pdb
+saveamberparm mol SITE_solv.prmtop SITE_solv.inpcrd
+quit
+ 

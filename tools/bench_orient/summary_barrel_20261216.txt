@@ -1,0 +1,73 @@
+entries: 8; with a top-level error: 0; PPM3 errors: 8; pymemembed errors: 0
+
+== PRIMARY (OPM slab spanned): 8 entries
+  PPM3 vs OPM angle (deg):       n=0
+  pymemembed s42 vs OPM (deg):  n=8 median=38.63 IQR=9.74-65.60 max=84.46 <= 5: 2/8 (25 %)
+  pymemembed s43 vs OPM (deg):  n=8 median=45.12 IQR=5.10-73.23 max=89.20 <= 5: 2/8 (25 %)
+  pymemembed s44 vs OPM (deg):  n=8 median=34.69 IQR=7.48-66.12 max=78.82 <= 5: 2/8 (25 %)
+  pymemembed best-E vs OPM (deg): n=8 median=34.46 IQR=9.88-66.00 max=85.73 <= 5: 2/8 (25 %)
+  PPM3 vs pymemembed s42 (deg):  n=0
+  pymemembed seed spread, max pairwise (deg): n=8 median=8.29 IQR=6.25-12.08 max=30.46 <= 5: 2/8 (25 %)
+  |midplane shift| PPM3 (A):     n=0
+  |midplane shift| pymemembed s42 (A): n=8 median=42.27 IQR=1.18-83.44 max=92.60
+  |PPM3 thickness - OPM| (A):    n=0
+
+== ALL entries: 8 entries
+  PPM3 vs OPM angle (deg):       n=0
+  pymemembed s42 vs OPM (deg):  n=8 median=38.63 IQR=9.74-65.60 max=84.46 <= 5: 2/8 (25 %)
+  pymemembed s43 vs OPM (deg):  n=8 median=45.12 IQR=5.10-73.23 max=89.20 <= 5: 2/8 (25 %)
+  pymemembed s44 vs OPM (deg):  n=8 median=34.69 IQR=7.48-66.12 max=78.82 <= 5: 2/8 (25 %)
+  pymemembed best-E vs OPM (deg): n=8 median=34.46 IQR=9.88-66.00 max=85.73 <= 5: 2/8 (25 %)
+  PPM3 vs pymemembed s42 (deg):  n=0
+  pymemembed seed spread, max pairwise (deg): n=8 median=8.29 IQR=6.25-12.08 max=30.46 <= 5: 2/8 (25 %)
+  |midplane shift| PPM3 (A):     n=0
+  |midplane shift| pymemembed s42 (A): n=8 median=42.27 IQR=1.18-83.44 max=92.60
+  |PPM3 thickness - OPM| (A):    n=0
+
+== stratum A1 (spanned): 0 entries
+  PPM3 vs OPM angle (deg):       n=0
+  pymemembed s42 vs OPM (deg):  n=0
+  pymemembed s43 vs OPM (deg):  n=0
+  pymemembed s44 vs OPM (deg):  n=0
+  pymemembed best-E vs OPM (deg): n=0
+  PPM3 vs pymemembed s42 (deg):  n=0
+  pymemembed seed spread, max pairwise (deg): n=0
+  |midplane shift| PPM3 (A):     n=0
+  |midplane shift| pymemembed s42 (A): n=0
+  |PPM3 thickness - OPM| (A):    n=0
+
+== stratum A2 (spanned): 0 entries
+  PPM3 vs OPM angle (deg):       n=0
+  pymemembed s42 vs OPM (deg):  n=0
+  pymemembed s43 vs OPM (deg):  n=0
+  pymemembed s44 vs OPM (deg):  n=0
+  pymemembed best-E vs OPM (deg): n=0
+  PPM3 vs pymemembed s42 (deg):  n=0
+  pymemembed seed spread, max pairwise (deg): n=0
+  |midplane shift| PPM3 (A):     n=0
+  |midplane shift| pymemembed s42 (A): n=0
+  |PPM3 thickness - OPM| (A):    n=0
+
+== stratum BT (spanned): 0 entries
+  PPM3 vs OPM angle (deg):       n=0
+  pymemembed s42 vs OPM (deg):  n=0
+  pymemembed s43 vs OPM (deg):  n=0
+  pymemembed s44 vs OPM (deg):  n=0
+  pymemembed best-E vs OPM (deg): n=0
+  PPM3 vs pymemembed s42 (deg):  n=0
+  pymemembed seed spread, max pairwise (deg): n=0
+  |midplane shift| PPM3 (A):     n=0
+  |midplane shift| pymemembed s42 (A): n=0
+  |PPM3 thickness - OPM| (A):    n=0
+
+== stratum BB (spanned): 8 entries
+  PPM3 vs OPM angle (deg):       n=0
+  pymemembed s42 vs OPM (deg):  n=8 median=38.63 IQR=9.74-65.60 max=84.46 <= 5: 2/8 (25 %)
+  pymemembed s43 vs OPM (deg):  n=8 median=45.12 IQR=5.10-73.23 max=89.20 <= 5: 2/8 (25 %)
+  pymemembed s44 vs OPM (deg):  n=8 median=34.69 IQR=7.48-66.12 max=78.82 <= 5: 2/8 (25 %)
+  pymemembed best-E vs OPM (deg): n=8 median=34.46 IQR=9.88-66.00 max=85.73 <= 5: 2/8 (25 %)
+  PPM3 vs pymemembed s42 (deg):  n=0
+  pymemembed seed spread, max pairwise (deg): n=8 median=8.29 IQR=6.25-12.08 max=30.46 <= 5: 2/8 (25 %)
+  |midplane shift| PPM3 (A):     n=0
+  |midplane shift| pymemembed s42 (A): n=8 median=42.27 IQR=1.18-83.44 max=92.60
+  |PPM3 thickness - OPM| (A):    n=0

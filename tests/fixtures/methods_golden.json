@@ -1,0 +1,290 @@
+{
+ "structure_only.es": {
+  "paragraphs": [
+   "El sistema se construyo a partir de `1CRN.cif`, conservando unicamente la(s) cadena(s) A."
+  ],
+  "cited": []
+ },
+ "structure_only.en": {
+  "paragraphs": [
+   "The system was built from `1CRN.cif`, keeping only chain(s) A."
+  ],
+  "cited": []
+ },
+ "gaps_modelled.es": {
+  "paragraphs": [
+   "El sistema se construyo a partir de `[COMPLETAR: archivo de estructura de partida]`.",
+   "Los residuos faltantes de los bucles internos se reconstruyeron con PDBFixer; los extremos N- y C-terminal no modelados se dejaron como terminales cargados.",
+   "Los 6 residuos reconstruidos son un unico modelo, no un dato experimental. PDBFixer completo ademas las cadenas laterales truncadas que hubiera en el resto de la proteina. Se construyeron 8 intentos (semilla 42 + i en el intento i, para PDBFixer y para la colocacion de hidrogenos del refinado); cada uno se refino con OpenMM sobre la proteina sola, sin cofactor, ligandos, agua ni metales (campo de fuerza Amber14 en vacio; atomos pesados del cristal fijos; restricciones de quiralidad L y de omega trans; una minimizacion con repulsion blanda seguida de otra con Amber14 completo y corte no periodico de 10 A) y se reviso que no tuviera residuos D, enlaces peptidicos cis sin prolina, Ile/Thr con el CB invertido, metilos de Leu/Val intercambiados ni choques (incluidos los hidrogenos); se conservo el de menor energia entre los que pasaron ese control. Las conformaciones del bucle no se muestrearon. El modelo se guardo en el directorio de trabajo (loops_model.pdb, con su sha256 en state.json) para reutilizarlo en las preparaciones posteriores del sistema con la misma entrada y el mismo --max-gap; rehacerlo da el mismo bucle solo en la misma maquina con el mismo software (PDBFixer 1.11, OpenMM 8.2, 1 hilo de CPU)."
+  ],
+  "cited": [
+   "pdbfixer"
+  ]
+ },
+ "gaps_modelled.en": {
+  "paragraphs": [
+   "The system was built from `[TO BE COMPLETED: input structure file]`.",
+   "Missing residues in internal loops were rebuilt with PDBFixer; unmodelled N- and C-terminal tails were left as charged termini.",
+   "The 6 rebuilt residues are a single model, not experimental data. PDBFixer also completed any truncated side chains elsewhere in the protein. 8 attempts were built (seed 42 + i for attempt i, for PDBFixer and for the hydrogen placement of the refinement); each was refined with OpenMM on the protein alone, without cofactor, ligands, water or metals (Amber14 force field in vacuum; crystal heavy atoms fixed; L chirality and trans omega restraints; a soft-repulsion minimisation followed by one with the full Amber14 and a 10 A non-periodic cutoff) and checked for D residues, cis non-proline peptide bonds, Ile/Thr with an inverted CB, swapped Leu/Val methyls and clashes (hydrogens included); the one with the lowest energy among those passing the check was kept. The conformations of the loop were not sampled. The model was kept in the working directory (loops_model.pdb, with its sha256 in state.json) to be reused in later preparations of the system with the same input and --max-gap; rebuilding it gives the same loop only on the same machine with the same software (PDBFixer 1.11, OpenMM 8.2, 1 CPU thread)."
+  ],
+  "cited": [
+   "pdbfixer"
+  ]
+ },
+ "protonation.es": {
+  "paragraphs": [
+   "Los estados de protonacion se asignaron a pH 7.4 con PDB2PQR/PROPKA3."
+  ],
+  "cited": [
+   "pdb2pqr",
+   "propka"
+  ]
+ },
+ "protonation.en": {
+  "paragraphs": [
+   "Protonation states were assigned at pH 7.4 using PDB2PQR/PROPKA3."
+  ],
+  "cited": [
+   "pdb2pqr",
+   "propka"
+  ]
+ },
+ "ligand_and_docking.es": {
+  "paragraphs": [
+   "El ligando se genero en 3D desde el SMILES `CCO` con RDKit (ETKDG).",
+   "El docking se hizo con AutoDock Vina, con el preset 'screen', exhaustiveness 32, 20 poses, 1 corridas independientes y semilla 42 (que fija la busqueda en la misma maquina; entre equipos distintos Vina puede devolver otras poses). La pose elegida tuvo una afinidad de -6.78 kcal/mol."
+  ],
+  "cited": [
+   "meeko",
+   "rdkit",
+   "vina"
+  ]
+ },
+ "ligand_and_docking.en": {
+  "paragraphs": [
+   "The ligand was generated in 3D from the SMILES `CCO` with RDKit (ETKDG).",
+   "Docking was performed with AutoDock Vina, with the 'screen' preset, with exhaustiveness 32, 20 poses, 1 independent runs and seed 42 (which fixes the search on the same machine; on different hardware Vina may return different poses). The selected pose had an affinity of -6.78 kcal/mol."
+  ],
+  "cited": [
+   "meeko",
+   "rdkit",
+   "vina"
+  ]
+ },
+ "param_resp.es": {
+  "paragraphs": [
+   "El ligando se parametrizo con GAFF2. Las cargas atomicas se derivaron por ajuste RESP en dos etapas (factores de restriccion 0,0005 y 0,001; respgen/resp de AmberTools) al potencial electrostatico calculado a nivel HF/6-31G* con Psi4 en una grilla de Merz-Singh-Kollman de 16744 puntos, sobre la geometria de entrada, sin optimizar (RDKit/MMFF para el ligando; cristalografica para el cofactor); los tipos de atomo y los parametros enlazantes se asignaron con antechamber/parmchk2. Se declara que el ajuste se hizo sobre una unica conformacion."
+  ],
+  "cited": [
+   "bayly1993",
+   "cornell1995",
+   "gaff2",
+   "singh1984",
+   "smith2020"
+  ]
+ },
+ "param_resp.en": {
+  "paragraphs": [
+   "The ligand was parameterised with GAFF2. Atomic charges were derived by a two-stage RESP fit (restraint weights 0.0005 and 0.001; respgen/resp, AmberTools) to the electrostatic potential computed at the HF/6-31G* level with Psi4 on a Merz-Singh-Kollman grid of 16744 points, using the input geometry, unoptimised (RDKit/MMFF for the ligand; crystallographic for the cofactor); atom types and bonded parameters were assigned with antechamber/parmchk2. The fit used a single conformation, and this is stated explicitly."
+  ],
+  "cited": [
+   "bayly1993",
+   "cornell1995",
+   "gaff2",
+   "singh1984",
+   "smith2020"
+  ]
+ },
+ "param_am1bcc.es": {
+  "paragraphs": [
+   "El ligando se parametrizo con GAFF2 y cargas ABCG2 (antechamber/parmchk2 de AmberTools)."
+  ],
+  "cited": [
+   "abcg2",
+   "gaff2"
+  ]
+ },
+ "param_am1bcc.en": {
+  "paragraphs": [
+   "The ligand was parameterised with GAFF2 and ABCG2 charges (antechamber/parmchk2, AmberTools)."
+  ],
+  "cited": [
+   "abcg2",
+   "gaff2"
+  ]
+ },
+ "system_water_box.es": {
+  "paragraphs": [
+   "El complejo se solvato en un octaedro truncado de agua TIP3P con un buffer de 10 A, usando ff14SB para la proteina.",
+   "El sistema final contiene 17044 moleculas de agua y 46 pares de NaCl."
+  ],
+  "cited": [
+   "ff14SB",
+   "iones",
+   "tip3p"
+  ]
+ },
+ "system_water_box.en": {
+  "paragraphs": [
+   "The complex was solvated in a truncated octahedron of TIP3P water with a 10 A buffer, using ff14SB for the protein.",
+   "The final system contains 17044 water molecules and 46 NaCl pairs."
+  ],
+  "cited": [
+   "ff14SB",
+   "iones",
+   "tip3p"
+  ]
+ },
+ "system_membrane.es": {
+  "paragraphs": [
+   "El complejo se inserto en una bicapa de POPC y POPE en proporcion 9:1, parametrizada con Lipid21 y armada con PACKMOL-Memgen, e hidratada con agua TIP3P, el modelo con el que Lipid21 fue parametrizado y validado, usando ff14SB para la proteina. La proteina se oriento en la membrana con MEMEMBED (opcion de N-terminal 'in'; AmberTools 26 corre por defecto pymemembed, la implementacion en Python de packmol-memgen). PACKMOL-Memgen no siembra el algoritmo genetico de pymemembed, asi que la orientacion no es reproducible entre corridas. La bicapa final tiene 121 + 121 fosfolipidos por monocapa, con las monocapas separadas 38.4 A. Contados como residuos modulares de Lipid21: OL 242, PA 220, PC 220, PE 22. La celda simulada mide 78.9 x 78.9 x 98.2 A.",
+   "El sistema final contiene 9000 moleculas de agua."
+  ],
+  "cited": [
+   "ff14SB",
+   "iones",
+   "lipid21",
+   "memembed",
+   "packmol",
+   "packmol-memgen",
+   "tip3p"
+  ]
+ },
+ "system_membrane.en": {
+  "paragraphs": [
+   "The complex was embedded in a POPC and POPE bilayer at a 9:1 ratio, parameterised with Lipid21 and built with PACKMOL-Memgen, and hydrated with TIP3P water, the model Lipid21 was parameterised and validated with, using ff14SB for the protein. The protein was oriented in the membrane with MEMEMBED (N-terminus option 'in'; AmberTools 26 runs pymemembed, packmol-memgen's Python implementation of it, by default). Its genetic algorithm is not seeded by PACKMOL-Memgen, so the orientation is not reproducible from run to run. The final bilayer holds 121 + 121 phospholipids per leaflet, the leaflets 38.4 A apart. Counted as Lipid21 modular residues: OL 242, PA 220, PC 220, PE 22. The simulated cell is 78.9 x 78.9 x 98.2 A.",
+   "The final system contains 9000 water molecules."
+  ],
+  "cited": [
+   "ff14SB",
+   "iones",
+   "lipid21",
+   "memembed",
+   "packmol",
+   "packmol-memgen",
+   "tip3p"
+  ]
+ },
+ "system_membrane_ppm3_asymmetric.es": {
+  "paragraphs": [
+   "El complejo se inserto en una bicapa asimetrica, la monocapa inferior (z negativo) con POPC y la monocapa superior (z positivo) con POPE (proporciones), parametrizada con Lipid21 y armada con PACKMOL-Memgen, e hidratada con agua TIP3P, el modelo con el que Lipid21 fue parametrizado y validado, usando ff14SB para la proteina. La proteina se oriento en la membrana con PPM 3.0 (opcion de N-terminal 'in'). En una minoria de estructuras la ubicacion de PPM 3.0 depende de la orientacion de partida (en el banco de prueba de molechestra, 5 de 36 entradas de OPM cambiaron mas de 5 grados entre dos orientaciones de partida, una hasta 66 grados); la unica forma de detectarlo es la comparacion con OPM, posible solo si la estructura esta en OPM. Que cara de la proteina mira a cada monocapa no se verifico contra la topologia de OPM. La bicapa final tiene 121 + 121 fosfolipidos por monocapa, con las monocapas separadas 38.4 A. Contados como residuos modulares de Lipid21: OL 242, PA 242, PC 121, PE 121. La celda simulada mide 78.9 x 78.9 x 98.2 A.",
+   "El sistema final contiene 9000 moleculas de agua."
+  ],
+  "cited": [
+   "ff14SB",
+   "iones",
+   "lipid21",
+   "packmol",
+   "packmol-memgen",
+   "ppm3",
+   "tip3p"
+  ]
+ },
+ "system_membrane_ppm3_asymmetric.en": {
+  "paragraphs": [
+   "The complex was embedded in an asymmetric bilayer, the lower (negative z) leaflet with POPC and the upper (positive z) leaflet with POPE (ratios), parameterised with Lipid21 and built with PACKMOL-Memgen, and hydrated with TIP3P water, the model Lipid21 was parameterised and validated with, using ff14SB for the protein. The protein was oriented in the membrane with PPM 3.0 (N-terminus option 'in'). For a minority of structures the placement of PPM 3.0 depends on the starting orientation (on molechestra's benchmark, 5 of 36 OPM entries moved more than 5 degrees between two starting orientations, one by 66 degrees); the only way to detect it is the comparison with OPM, possible only if the structure is in OPM. Which face of the protein looks at each leaflet was not verified against OPM's topology. The final bilayer holds 121 + 121 phospholipids per leaflet, the leaflets 38.4 A apart. Counted as Lipid21 modular residues: OL 242, PA 242, PC 121, PE 121. The simulated cell is 78.9 x 78.9 x 98.2 A.",
+   "The final system contains 9000 water molecules."
+  ],
+  "cited": [
+   "ff14SB",
+   "iones",
+   "lipid21",
+   "packmol",
+   "packmol-memgen",
+   "ppm3",
+   "tip3p"
+  ]
+ },
+ "md_default.es": {
+  "paragraphs": [
+   "La minimizacion se hizo en 3 pasos (2500 ciclos cada uno) con restraints posicionales sobre el soluto de 25, 15 y 5 kcal/mol A^2.",
+   "El sistema se calento de 100 a 300 K en 100 ps a volumen constante.",
+   "El equilibrado se hizo en 5 tramos de 100 ps a presion constante, liberando los restraints de forma escalonada (5 -> 2 -> 1 -> 0.5 -> 0 kcal/mol A^2); el ultimo tramo corrio sin restraints.",
+   "La produccion corrio a 300 K con un termostato de Langevin (gamma = 2 ps^-1) y un barostato Monte Carlo a 1 atm, con un paso de integracion de 2 fs; los enlaces con hidrogeno se restringieron con SHAKE y las interacciones electrostaticas de largo alcance se trataron con PME, con un corte de 9 A.",
+   "Se corrieron 3 replicas independientes de 50 ns cada una (150 ns en total), con semillas de numeros aleatorios 1, 2, 3, guardando coordenadas cada 10 ps.",
+   "Todas las simulaciones se hicieron con pmemd.cuda."
+  ],
+  "cited": [
+   "amber",
+   "langevin",
+   "mcbarostat",
+   "pme",
+   "shake"
+  ]
+ },
+ "md_default.en": {
+  "paragraphs": [
+   "Energy minimisation was carried out in 3 stages (2500 cycles each) with positional restraints on the solute of 25, 15 and 5 kcal/mol A^2.",
+   "The system was heated from 100 to 300 K over 100 ps at constant volume.",
+   "Equilibration was performed in 5 stages of 100 ps at constant pressure, releasing the positional restraints stepwise (5 -> 2 -> 1 -> 0.5 -> 0 kcal/mol A^2); the last stage ran without restraints.",
+   "Production was run at 300 K with a Langevin thermostat (collision frequency 2 ps^-1) and a Monte Carlo barostat at 1 atm, using a 2 fs timestep; bonds involving hydrogen were constrained with SHAKE and long-range electrostatics were treated with PME, using a 9 A cutoff.",
+   "3 independent replicas of 50 ns each were run (150 ns in total), with random seeds 1, 2, 3, saving coordinates every 10 ps.",
+   "All simulations were carried out with pmemd.cuda."
+  ],
+  "cited": [
+   "amber",
+   "langevin",
+   "mcbarostat",
+   "pme",
+   "shake"
+  ]
+ },
+ "md_restrained_last_stage.es": {
+  "paragraphs": [
+   "La minimizacion se hizo en 3 pasos (2500 ciclos cada uno) con restraints posicionales sobre el soluto de 25, 15 y 5 kcal/mol A^2.",
+   "El oxigeno de las 1 aguas cristalograficas conservadas se restringio con el mismo peso que el soluto en la minimizacion, el calentamiento y los tramos del equilibrado con peso > 0.",
+   "El sistema se calento de 100 a 310 K en 50 ps a volumen constante.",
+   "El equilibrado se hizo en 3 tramos de 100 ps a presion constante, liberando los restraints de forma escalonada (5 -> 2 -> 1 kcal/mol A^2); el ultimo tramo conservo restraints de 1 kcal/mol A^2.",
+   "La produccion corrio a 310 K con un termostato de Langevin (gamma = 2 ps^-1) y un barostato Monte Carlo a 1 atm, con un paso de integracion de 4 fs, habilitado por reparticion de masas de hidrogeno (HMR, 3.024 uma); los enlaces con hidrogeno se restringieron con SHAKE y las interacciones electrostaticas de largo alcance se trataron con PME, con un corte de 9 A.",
+   "Se corrieron 1 replicas independientes de 10 ns cada una (10 ns en total), con semillas de numeros aleatorios 7, guardando coordenadas cada 10 ps.",
+   "Todas las simulaciones se hicieron con pmemd.cuda."
+  ],
+  "cited": [
+   "amber",
+   "hmr",
+   "langevin",
+   "mcbarostat",
+   "pme",
+   "shake"
+  ]
+ },
+ "md_restrained_last_stage.en": {
+  "paragraphs": [
+   "Energy minimisation was carried out in 3 stages (2500 cycles each) with positional restraints on the solute of 25, 15 and 5 kcal/mol A^2.",
+   "The oxygen atoms of the 1 conserved crystallographic waters were restrained with the same weight as the solute during minimisation, heating and the equilibration stages with weight > 0.",
+   "The system was heated from 100 to 310 K over 50 ps at constant volume.",
+   "Equilibration was performed in 3 stages of 100 ps at constant pressure, releasing the positional restraints stepwise (5 -> 2 -> 1 kcal/mol A^2); the last stage kept restraints of 1 kcal/mol A^2.",
+   "Production was run at 310 K with a Langevin thermostat (collision frequency 2 ps^-1) and a Monte Carlo barostat at 1 atm, using a 4 fs timestep, enabled by hydrogen mass repartitioning (HMR, 3.024 amu); bonds involving hydrogen were constrained with SHAKE and long-range electrostatics were treated with PME, using a 9 A cutoff.",
+   "1 independent replicas of 10 ns each were run (10 ns in total), with random seeds 7, saving coordinates every 10 ps.",
+   "All simulations were carried out with pmemd.cuda."
+  ],
+  "cited": [
+   "amber",
+   "hmr",
+   "langevin",
+   "mcbarostat",
+   "pme",
+   "shake"
+  ]
+ },
+ "analysis.es": {
+  "paragraphs": [],
+  "cited": [],
+  "aborts": "[methods] there is nothing recorded in state.json yet: run at least 'molechestra all' before asking for the methods section."
+ },
+ "analysis.en": {
+  "paragraphs": [],
+  "cited": [],
+  "aborts": "[methods] there is nothing recorded in state.json yet: run at least 'molechestra all' before asking for the methods section."
+ },
+ "empty.es": {
+  "paragraphs": [],
+  "cited": [],
+  "aborts": "[methods] there is nothing recorded in state.json yet: run at least 'molechestra all' before asking for the methods section."
+ },
+ "empty.en": {
+  "paragraphs": [],
+  "cited": [],
+  "aborts": "[methods] there is nothing recorded in state.json yet: run at least 'molechestra all' before asking for the methods section."
+ }
+}

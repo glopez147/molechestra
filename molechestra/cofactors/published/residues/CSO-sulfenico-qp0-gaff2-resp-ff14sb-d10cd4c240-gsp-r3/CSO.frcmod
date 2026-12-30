@@ -1,0 +1,52 @@
+Remark line goes here
+MASS
+c3 12.010        0.878
+ss 32.060        2.900
+oh 16.000        0.465
+h1 1.008         0.135
+ho 1.008         0.135
+
+BOND
+CX-c3  228.89   1.535       same as c3-c3, penalty score=  0.0
+c3-ss  184.74   1.841
+c3-h1  344.22   1.097
+oh-ss  315.04   1.691
+ho-oh  535.51   0.973
+
+ANGLE
+N -CX-c3   64.950     112.780   same as c3-c3-n , penalty score=  0.0
+CX-c3-ss   62.920     110.180   same as c3-c3-ss, penalty score=  0.0
+CX-c3-h1   43.280     109.590   same as c3-c3-h1, penalty score=  0.0
+C -CX-c3   60.360     111.430   same as c -c3-c3, penalty score=  0.0
+H1-CX-c3   43.280     109.590   same as c3-c3-h1, penalty score=  0.0
+c3-ss-oh  117.440     100.150
+h1-c3-ss   42.060     108.730
+ho-oh-ss   63.280     107.130
+h1-c3-h1   35.640     108.550
+
+DIHE
+N -CX-c3-ss   9    1.400         0.000           3.000      same as X -c3-c3-X , penalty score=  0.0
+N -CX-c3-h1   9    1.400         0.000           3.000      same as X -c3-c3-X , penalty score=  0.0
+CX-c3-ss-oh   3    1.000         0.000           3.000
+O -C -CX-c3   1    0.200       180.000          -2.000      same as o -c -c3-c3
+O -C -CX-c3   1    0.440       180.000          -3.000      same as o -c -c3-c3
+O -C -CX-c3   1    0.680         0.000           1.000      same as o -c -c3-c3, penalty score=  0.0
+N -C -CX-c3   1    0.000       180.000          -4.000      same as n -c -c3-c3
+N -C -CX-c3   1    0.710       180.000           2.000      same as n -c -c3-c3, penalty score=  0.0
+ho-oh-ss-c3   1    2.160         0.000           2.000
+C -CX-c3-ss   9    1.400         0.000           3.000      same as X -c3-c3-X , penalty score=  0.0
+C -CX-c3-h1   9    1.400         0.000           3.000      same as X -c3-c3-X , penalty score=  0.0
+c3-CX-N -C    1    0.100       180.000          -4.000      same as c3-c3-n -c 
+c3-CX-N -C    1    0.170         0.000          -3.000      same as c3-c3-n -c 
+c3-CX-N -C    1    1.020       180.000           1.000      same as c3-c3-n -c , penalty score=  0.0
+c3-CX-N -H    6    0.000         0.000           2.000      same as X -c3-n -X , penalty score=  0.0
+H1-CX-c3-ss   9    1.400         0.000           3.000      same as X -c3-c3-X , penalty score=  0.0
+H1-CX-c3-h1   9    1.400         0.000           3.000      same as X -c3-c3-X , penalty score=  0.0
+h1-c3-ss-oh   3    1.000         0.000           3.000
+
+IMPROPER
+
+NONBON
+
+
+

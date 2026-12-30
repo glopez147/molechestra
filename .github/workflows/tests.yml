@@ -1,0 +1,78 @@
+name: tests
+
+# F15 of ANALISIS.md: there was no CI until then. The unit tests do not need
+# the scientific stack (gemmi/Vina/AmberTools), so they run on any runner; the
+# acceptance suite needs the full conda env plus reference structures, which is
+# why it skips itself with a clear reason.
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  unit:
+    name: unit tests (py${{ matrix.python }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.10", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+
+      - name: install the test dependencies
+        run: |
+          python -m pip install --upgrade pip
+          # RDKit and NumPy: the tests that use them skip themselves when they
+          # are missing, but with them F1 (the conformation of the pose) and
+          # the library keys are covered, which is where the serious failures
+          # live.
+          pip install pytest numpy rdkit pyyaml
+          pip install -e .
+
+      - name: pytest (whole suite except acceptance)
+        # It used to run test_units.py alone. Every other module uses
+        # importorskip and runs without the scientific stack. How many tests
+        # that is, `pytest --collect-only -q` answers: no file repeats a count
+        # (it goes stale the day after it is written and nothing checks it).
+        run: pytest tests/ -q --ignore=tests/test_acceptance.py
+
+      - name: the CLI starts and describes itself
+        run: |
+          python -m molechestra --version
+          python -m molechestra --help > /dev/null
+          python -m molechestra doctor || true    # no stack installed: exit 2 is expected
+
+  acceptance:
+    name: acceptance (full conda env)
+    runs-on: ubuntu-latest
+    # By hand only: it builds the whole conda env (AmberTools included) and
+    # needs the reference structures, which do not live in the repository.
+    if: github.event_name == 'workflow_dispatch'
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: conda-incubator/setup-miniconda@v3
+        with:
+          miniforge-version: latest
+          activate-environment: molechestra
+          environment-file: environment.yml
+          auto-activate-base: false
+
+      - name: install molechestra into the env
+        shell: bash -el {0}
+        run: pip install -e .
+
+      - name: doctor
+        shell: bash -el {0}
+        run: molechestra doctor
+
+      - name: acceptance
+        shell: bash -el {0}
+        run: pytest -s tests/test_acceptance.py

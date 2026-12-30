@@ -1,0 +1,30 @@
+Remark line goes here
+MASS
+
+BOND
+
+ANGLE
+cy-n -s6   60.530     121.270   same as c3-n -sy, penalty score=  8.5
+
+DIHE
+c3-c3-cy-h1   1    0.160         0.000           3.000      same as hc-c3-c3-c3, penalty score=173.5
+c3-c3-cy-cy   1    0.180         0.000          -3.000      same as c3-c3-c3-c3
+c3-c3-cy-cy   1    0.250       180.000          -2.000      same as c3-c3-c3-c3
+c3-c3-cy-cy   1    0.200       180.000           1.000      same as c3-c3-c3-c3, penalty score=173.5
+c3-c3-cy-n    9    1.400         0.000           3.000      same as X -c3-c3-X , penalty score= 86.5
+hc-c3-cy-h1   1    0.150         0.000           3.000      same as hc-c3-c3-hc, penalty score=173.5
+hc-c3-cy-cy   1    0.160         0.000           3.000      same as hc-c3-c3-c3, penalty score=173.5
+hc-c3-cy-n    9    1.400         0.000           3.000      same as X -c3-c3-X , penalty score= 86.5
+
+IMPROPER
+n -n -c -o         10.5          180.0         2.0          Using general improper torsional angle  X- X- c- o, penalty score=  6.0)
+c -ca-n -hn         1.1          180.0         2.0          Using general improper torsional angle  X- X- n-hn, penalty score=  6.0)
+ca-ca-ca-n          1.1          180.0         2.0          Using the default value
+ca-ca-ca-ha         1.1          180.0         2.0          Using general improper torsional angle  X- X-ca-ha, penalty score=  6.0)
+cy-n -c -o         10.5          180.0         2.0          Using general improper torsional angle  X- X- c- o, penalty score=  6.0)
+c -cy-n -s6         1.1          180.0         2.0          Using the default value
+
+NONBON
+
+
+

@@ -1,0 +1,9 @@
+Minimisation with restraints on the PROTEIN (restraint_wt = {restraint_wt})
+ &cntrl
+  imin=1, ntx=1, irest=0, ntpr=50, ntf=1, ntb=1, cut={cut}, nsnb=10, ntr=1,
+  maxcyc=2500, ncyc=2000, ntmin=1,
+  restraintmask='{mask}', restraint_wt={restraint_wt},
+ &end
+ &ewald
+  ew_type=0, skinnb=1.0,
+ &end

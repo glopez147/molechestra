@@ -1,0 +1,16 @@
+### NADP+ 3BCJ vs Ryde NPD
+molechestra: mol2/NAP_3BCJ.mol2: 73 atoms, 48 heavy, charge -3.0000
+published: ~/Claude/Projects/mdprep/molechestra/cofactors/published/nad-ryde/nadp+.prep [NPD]: 73 atoms, 48 heavy, charge -3.0000
+isomorphisms: 24; atoms permuted among them: ['OA22', 'OA23', 'OA24', 'OPA1', 'OPA2', 'OPN1', 'OPN2'] (terminal phosphate O only); RMS min/max over isomorphisms 0.1022/0.1022
+name map nadph.map: is an isomorphism: True; matches the chosen one except for phosphate O: True
+same number of H per heavy atom: True
+RESULT: n=48 united atoms, RMS 0.102 e, max |dq| 0.257 e on C'A2 (pub) = C2B (molechestra): molechestra +0.207 vs pub -0.050
+  worst 8: C'A2/C2B +0.257, C'A1/C1B +0.204, C4A/C4A +0.198, O'A4/O4B -0.177, C'A3/C3B +0.173, P'A2/P2B +0.159, N1A/N1A -0.149, C'N1/C1D -0.148
+  per group (united charge: molechestra | published | delta):
+    phosphates 1 (2 P)           n= 9   -2.242 |  -2.386 |  +0.143   (intra RMS 0.053)
+    phosphate 2 (1 P)            n= 5   -2.124 |  -1.981 |  -0.143   (intra RMS 0.099)
+    base adenine                 n=10   -0.224 |  -0.124 |  -0.100   (intra RMS 0.111)
+    base nicotinamide            n= 9   +0.601 |  +0.717 |  -0.116   (intra RMS 0.082)
+    ribose of nicotinamide       n= 8   +0.425 |  +0.476 |  -0.051   (intra RMS 0.079)
+    ribose of adenine            n= 7   +0.565 |  +0.298 |  +0.267   (intra RMS 0.166)
+  total charge: molechestra -3.0000 | published -3.0000

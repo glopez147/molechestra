@@ -1,0 +1,60 @@
+# Frozen output of f191_neutron_census_mu_oh.py, run on 2026-11-19.
+# The PDB grows: running it again will give other numbers. See ANALISIS.md, F191.
+
+neutron entries in the PDB: 262
+1C57  O ASP10/OD2 occ 1.00 | MN occ 1.00 d=2.17 | CA occ 1.00 d=2.47 | d(M-M)=4.22 M-O-M=130.4 | H/D=0
+1XQN  O ASP10/OD2 occ 1.00 | MN occ 1.00 d=2.18 | CA occ 1.00 d=2.51 | d(M-M)=4.22 M-O-M=128.4 | H/D=0
+2YZ4  O ASP10/OD2 occ 1.00 | MN occ 1.00 d=2.15 | CA occ 1.00 d=2.51 | d(M-M)=4.20 M-O-M=128.5 | H/D=0
+3KCO  O GLU217/OE2 occ 1.00 | NI occ 0.50 d=2.28 | NI occ 0.50 d=2.17 | d(M-M)=1.89 M-O-M=50.0 | H/D=0  <- M-O-M < 90: alternate positions, not a bridge
+3KCO  O GLO401/O2 occ 1.00 | NI occ 0.50 d=2.04 | NI occ 1.00 d=2.16 | d(M-M)=3.65 M-O-M=120.7 | H/D=1
+      DO2: M1-O-H=83.5 M2-O-H=79.2 out_of_plane=72.1 angle_sum=283.3
+4DVO  O GLU217/OE2 occ 1.00 | NI occ 0.50 d=2.27 | NI occ 0.50 d=2.13 | d(M-M)=1.80 M-O-M=48.2 | H/D=0  <- M-O-M < 90: alternate positions, not a bridge
+4DVO  O SOR404/O2 occ 1.00 | NI occ 0.50 d=2.16 | NI occ 1.00 d=2.19 | d(M-M)=3.63 M-O-M=113.3 | H/D=1
+      DO2: M1-O-H=86.1 M2-O-H=70.9 out_of_plane=67.0 angle_sum=270.4
+4LNC  O GLU181/OE2 occ 1.00 | MN occ 0.25 d=2.18 | MG occ 0.75 d=2.12 | d(M-M)=0.35 M-O-M=9.1 | H/D=0  <- SAME SITE (two positions of the same metal)
+4LNC  O GLU217/OE1 occ 1.00 | MN occ 0.25 d=1.95 | MG occ 0.75 d=1.84 | d(M-M)=0.35 M-O-M=10.0 | H/D=0  <- SAME SITE (two positions of the same metal)
+4LNC  O ASP245/OD2 occ 1.00 | MN occ 0.25 d=2.21 | MG occ 0.75 d=2.55 | d(M-M)=0.35 M-O-M=1.9 | H/D=0  <- SAME SITE (two positions of the same metal)
+4LNC  O ASP287/OD2 occ 1.00 | MN occ 0.25 d=2.11 | MG occ 0.75 d=2.09 | d(M-M)=0.35 M-O-M=9.5 | H/D=0  <- SAME SITE (two positions of the same metal)
+4LNC  O GLC401/O3 occ 1.00 | MN occ 0.25 d=2.57 | MG occ 0.75 d=2.28 | d(M-M)=0.35 M-O-M=4.6 | H/D=2  <- SAME SITE (two positions of the same metal)
+4LNC  O GLC401/O4 occ 1.00 | MN occ 0.25 d=2.06 | MG occ 0.75 d=2.12 | d(M-M)=0.35 M-O-M=9.3 | H/D=1  <- SAME SITE (two positions of the same metal)
+4QDW  O GLU217/OE2 occ 1.00 | NI occ 0.50 d=2.36 | NI occ 0.50 d=2.06 | d(M-M)=1.91 M-O-M=50.7 | H/D=0  <- M-O-M < 90: alternate positions, not a bridge
+4QDW  O LAI404/O2 occ 1.00 | NI occ 0.50 d=2.37 | NI occ 1.00 d=2.32 | d(M-M)=3.60 M-O-M=100.1 | H/D=1
+      HO2: M1-O-H=115.3 M2-O-H=62.1 out_of_plane=54.2 angle_sum=277.5
+4QDW  O DOD1001/O occ 1.00 | NI occ 0.50 d=1.98 | NI occ 0.50 d=2.57 | d(M-M)=1.91 M-O-M=47.6 | H/D=2  <- M-O-M < 90: alternate positions, not a bridge
+5CG5  O ASP107/OD2 occ 1.00 | MG occ 1.00 d=2.13 | MG occ 1.00 d=2.22 | d(M-M)=3.15 M-O-M=92.6 | H/D=0
+5CG5  O RIS400/O17 occ 1.00 | MG occ 1.00 d=2.14 | MG occ 1.00 d=2.05 | d(M-M)=3.15 M-O-M=97.5 | H/D=0
+5CG6  O ASP107/OD2 occ 1.00 | MG occ 1.00 d=2.13 | MG occ 1.00 d=2.24 | d(M-M)=3.19 M-O-M=93.8 | H/D=0
+5CG6  O RIS404/O17 occ 1.00 | MG occ 1.00 d=2.13 | MG occ 1.00 d=2.10 | d(M-M)=3.19 M-O-M=98.4 | H/D=0
+6H1M  O GLN251/O occ 1.00 | MG occ 0.38 d=2.06 | MN occ 0.12 d=2.06 | d(M-M)=0.00 M-O-M=0.0 | H/D=0  <- SAME SITE (two positions of the same metal)
+6H1M  O HOH412/O occ 1.00 | MG occ 0.38 d=2.10 | MN occ 0.12 d=2.10 | d(M-M)=0.00 M-O-M=0.0 | H/D=2  <- SAME SITE (two positions of the same metal)
+6H1M  O HOH472/O occ 0.50 | MG occ 0.38 d=2.24 | MN occ 0.12 d=2.24 | d(M-M)=0.00 M-O-M=0.0 | H/D=2  <- SAME SITE (two positions of the same metal)
+6H1M  O HOH484/O occ 0.50 | MG occ 0.38 d=2.31 | MN occ 0.12 d=2.31 | d(M-M)=0.00 M-O-M=0.0 | H/D=2  <- SAME SITE (two positions of the same metal)
+6KK8  O O1003/O occ 1.00 | MN3 occ 1.00 d=2.12 | MN3 occ 1.00 d=2.04 | d(M-M)=3.13 M-O-M=97.7 | H/D=0
+6KK8  O O1004/O occ 0.38 | MN3 occ 1.00 d=2.13 | MN3 occ 1.00 d=1.99 | d(M-M)=3.13 M-O-M=98.7 | H/D=0
+6KK8  O O1003/O occ 1.00 | MN3 occ 1.00 d=2.15 | MN3 occ 1.00 d=2.05 | d(M-M)=3.15 M-O-M=97.1 | H/D=0
+6KK8  O O1004/O occ 0.38 | MN3 occ 1.00 d=2.11 | MN3 occ 1.00 d=2.06 | d(M-M)=3.15 M-O-M=98.0 | H/D=0
+6L46  O DOD520/O occ 1.00 | CU occ 0.96 d=2.03 | CU occ 0.10 d=2.05 | d(M-M)=3.57 M-O-M=122.5 | H/D=1  <- MINOR OCCUPANCY
+7PRG  O FUC203/O3 occ 1.00 | CA occ 1.00 d=2.41 | CA occ 1.00 d=2.52 | d(M-M)=3.73 M-O-M=98.6 | H/D=1
+      DO3: M1-O-H=102.7 M2-O-H=115.8 out_of_plane=58.6 angle_sum=317.0
+7PRG  O FUC203/O3 occ 1.00 | CA occ 1.00 d=2.42 | CA occ 1.00 d=2.50 | d(M-M)=3.78 M-O-M=100.6 | H/D=1
+      DO3: M1-O-H=91.5 M2-O-H=116.6 out_of_plane=62.6 angle_sum=308.7
+7PRG  O FUC203/O3 occ 1.00 | CA occ 1.00 d=2.50 | CA occ 1.00 d=2.46 | d(M-M)=3.76 M-O-M=98.7 | H/D=1
+      DO3: M1-O-H=101.3 M2-O-H=118.8 out_of_plane=56.4 angle_sum=318.8
+7PRG  O FUC201/O3 occ 1.00 | CA occ 1.00 d=2.47 | CA occ 1.00 d=2.47 | d(M-M)=3.77 M-O-M=99.4 | H/D=1
+      DO3: M1-O-H=98.4 M2-O-H=117.6 out_of_plane=59.0 angle_sum=315.4
+8W6X  O CSO546/OD occ 0.32 | FCO occ 1.00 d=2.26 | NI occ 0.68 d=1.63 | d(M-M)=2.89 M-O-M=94.4 | H/D=0
+8W6X  O OH608/O occ 0.68 | FCO occ 1.00 d=2.09 | NI occ 0.68 d=1.74 | d(M-M)=2.89 M-O-M=97.6 | H/D=0
+9KVM  O HOH502/O occ 0.54 | CU occ 1.00 d=1.87 | CU occ 0.07 d=2.56 | d(M-M)=3.65 M-O-M=110.3 | H/D=3  <- MINOR OCCUPANCY
+9KVM  O HOH502/O occ 0.46 | CU occ 1.00 d=2.01 | CU occ 0.07 d=2.36 | d(M-M)=3.65 M-O-M=113.1 | H/D=3  <- MINOR OCCUPANCY
+
+discarded candidates (same site / M-O-M < 90 / occupancy < 0.50): 17
+M-O-M bridges between TWO real metal centres: 20
+of those, with H/D modelled on the bridging O: 7 -> 3KCO GLO401/O2, 4DVO SOR404/O2, 4QDW LAI404/O2, 7PRG FUC203/O3, 7PRG FUC203/O3, 7PRG FUC203/O3, 7PRG FUC201/O3
+
+## --terminal mode over the entries with a coordinated hydroxide
+6L46  O DOD520 occ 1.00  d(O-M)=2.029  HYDROXIDE (1 H/D)  D1: M-O-H=114.1 r(O-H)=0.84
+6L46  O DOD771 occ 1.00  d(O-M)=2.231  water (2 H/D)  D1: M-O-H=131.2 r(O-H)=0.85  D2: M-O-H=122.4 r(O-H)=0.85
+6L46  O DOD781 occ 0.68  d(O-M)=2.212  water (2 H/D)  D1: M-O-H=133.9 r(O-H)=0.84  D2: M-O-H=90.0 r(O-H)=0.85
+5JPR  O DOD451 occ 1.00  d(O-M)=1.879  HYDROXIDE (1 H/D)  D1: M-O-H=142.3 r(O-H)=0.99
+7KKS  O HOH329 occ 1.00  d(O-M)=1.785  HYDROXIDE (1 H/D)  D1: M-O-H=107.4 r(O-H)=0.93
+7KKS  O HOH327 occ 1.00  d(O-M)=1.760  HYDROXIDE (1 H/D)  D2: M-O-H=107.3 r(O-H)=0.97

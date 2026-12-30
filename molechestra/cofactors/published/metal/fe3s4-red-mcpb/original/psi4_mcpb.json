@@ -1,0 +1,23 @@
+{
+  "grupo": "SITE",
+  "metodo": "B3LYP/6-31G*",
+  "psi4": "1.11",
+  "atomos_chico": 31,
+  "activos": 10,
+  "atomos_grande": 73,
+  "puntos_esp": 42824,
+  "optimizado": true,
+  "hessiano": true,
+  "minutos": 406.1,
+  "broken_symmetry": {
+    "hs_mult": 15,
+    "flip": [
+      1
+    ]
+  },
+  "espines_fe_esp": {
+    "67": -3.78,
+    "68": 3.679,
+    "69": 3.714
+  }
+}

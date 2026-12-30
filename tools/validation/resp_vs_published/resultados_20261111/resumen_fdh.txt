@@ -1,0 +1,14 @@
+### FADH- 3DK9 vs Stuchebrukhov
+molechestra: ~/AppData/Local/Temp/claude/2d16cd979fd1d370/88c3358a-b495-43b9-b368-86ee9bba9e9d/scratchpad/fdh/FDH.mol2: 85 atoms, 53 heavy, charge -3.0000
+published: molechestra/cofactors/published/fadh-stuchebrukhov/FADH-.lib [FAD]: 85 atoms, 53 heavy, charge -0.9970
+isomorphisms: 4; atoms permuted among them: ['O1A1', 'O1P', 'O2A1', 'O2P'] (terminal phosphate O only); RMS min/max over isomorphisms 0.2326/0.2326
+same number of H per heavy atom: True
+RESULT: n=53 united atoms, RMS 0.233 e, max |dq| 0.708 e on C4A (pub) = C4X (molechestra): molechestra -0.346 vs pub +0.363
+  worst 8: C4A/C4X -0.708, C/C2 +0.515, N/N1 -0.509, C4'1/C4B -0.418, N1/N3 -0.414, O/O2 -0.360, C1/C4 +0.354, O3P/O3P -0.339
+  per group (united charge: molechestra | published | delta):
+    phosphates 1 (2 P)           n= 9   -2.358 |  -2.077 |  -0.282   (intra RMS 0.194)
+    base isoalloxazine           n=18   -1.087 |  +0.653 |  -1.741   (intra RMS 0.328)
+    base adenine                 n=10   -0.275 |  -0.237 |  -0.038   (intra RMS 0.076)
+    ribose of adenine            n= 8   +0.424 |  +0.246 |  +0.178   (intra RMS 0.207)
+    ribityl                      n= 8   +0.296 |  +0.417 |  -0.121   (intra RMS 0.153)
+  total charge: molechestra -3.0000 | published -0.9970

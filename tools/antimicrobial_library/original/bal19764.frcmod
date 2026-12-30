@@ -1,0 +1,46 @@
+Remark line goes here
+MASS
+
+BOND
+
+ANGLE
+cy-n -s6   60.530     121.270   same as c3-n -sy, penalty score=  8.5
+
+DIHE
+c -cd-oh-ho   2    2.100       180.000           2.000      same as X -c2-oh-X , penalty score=232.0
+cc-cd-oh-ho   2    2.100       180.000           2.000      same as X -c2-oh-X , penalty score=232.0
+cd-cf-n2-os   2    1.600       180.000           2.000      same as X -cf-nf-X , penalty score=160.5
+c -cf-n2-os   2    1.600       180.000           2.000      same as X -cf-nf-X , penalty score=160.5
+nd-cd-cf-n2   4    4.000       180.000           2.000      same as X -cf-cf-X , penalty score=136.0
+cc-cd-cf-n2   4    4.000       180.000           2.000      same as X -cf-cf-X , penalty score=136.0
+cd-cc-ss-cc   2    2.200       180.000           2.000      same as X -c2-ss-X , penalty score=232.0
+nd-cd-cf-c    4   16.000       180.000           2.000      same as X -cd-cd-X , penalty score=136.0
+nd-cc-ss-cc   2    2.200       180.000           2.000      same as X -c2-ss-X , penalty score=232.0
+h4-cc-ss-cc   2    2.200       180.000           2.000      same as X -c2-ss-X , penalty score=232.0
+nh-cc-ss-cc   2    2.200       180.000           2.000      same as X -c2-ss-X , penalty score=232.0
+cc-cd-cf-c    4   16.000       180.000           2.000      same as X -cd-cd-X , penalty score=136.0
+hc-c3-cy-cy   1    0.160         0.000           3.000      same as hc-c3-c3-c3, penalty score=173.5
+hc-c3-cy-n    9    1.400         0.000           3.000      same as X -c3-c3-X , penalty score= 86.5
+hc-c3-cy-h1   1    0.150         0.000           3.000      same as hc-c3-c3-hc, penalty score=173.5
+
+IMPROPER
+cd-cd-c -o         10.5          180.0         2.0          Using general improper torsional angle  X- X- c- o, penalty score=  6.0)
+c -cc-cd-ha         1.1          180.0         2.0          Same as X -X -ca-ha, penalty score= 38.9 (use general term))
+c -cc-cd-oh         1.1          180.0         2.0          Using the default value
+cd-h4-cc-na         1.1          180.0         2.0          Using the default value
+cc-cc-na-oh         1.1          180.0         2.0          Using the default value
+c3-cd-cc-na         1.1          180.0         2.0          Using the default value
+c -cd-cf-n2         1.1          180.0         2.0          Using the default value
+cc-cf-cd-nd         1.1          180.0         2.0          Using the default value
+nd-nh-cc-ss         1.1          180.0         2.0          Using the default value
+cc-hn-nh-hn         1.1          180.0         2.0          Same as X -X -na-hn, penalty score= 41.2 (use general term))
+cd-h4-cc-ss         1.1          180.0         2.0          Using the default value
+cf-n -c -o         10.5          180.0         2.0          Using general improper torsional angle  X- X- c- o, penalty score=  6.0)
+c -cy-n -hn         1.1          180.0         2.0          Using general improper torsional angle  X- X- n-hn, penalty score=  6.0)
+cy-n -c -o         10.5          180.0         2.0          Using general improper torsional angle  X- X- c- o, penalty score=  6.0)
+c -cy-n -s6         1.1          180.0         2.0          Using the default value
+
+NONBON
+
+
+

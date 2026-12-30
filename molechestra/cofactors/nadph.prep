@@ -1,0 +1,30 @@
+PLACEHOLDER - THIS IS NOT AN EXECUTABLE .prep
+=======================================================================
+This file is a documented TEMPLATE, NOT the real parameters.
+
+Replace it with the .prep published by Ulf Ryde for reduced NADPH
+(AMBER residue 'NPH', charge -4; the -3 variant = 'NP3'); AMBER database,
+U. Manchester. Citations: Ryde, Proteins 21 (1995) 40; J. Comput. Chem. 17
+(1996) 1326.
+
+The real .prep has to:
+  * define the residue NPH with a net charge of -4,
+  * contain the 48 heavy atoms with the names and in the ORDER below
+    (the same as the 'prep' column of nadph.map), plus the H that tleap
+    rebuilds,
+  * be loadable with 'loadamberprep nadph.prep' in tleap.
+
+mdprep will accept any valid .prep you leave here (or the one you point at
+with --cofactor-prep). The 'assemble' stage only passes heavy atoms; tleap
+adds the H from this .prep.
+
+Order/names of the 48 expected heavy atoms (== nadph.map, prep column):
+  nicotinamide : C6N C5N C4N C3N C2N N1N  C7N O7N N7N
+  ribose-N     : C'N1 C'N2 O'N2 C'N3 O'N3  C'N4 O'N4 C'N5 O'N5
+  pyrophosphate: PN OPN1 OPN2 O3P  PA OPA1 OPA2
+  ribose-A     : O'A5 C'A5 C'A4 O'A4 C'A3 O'A3  C'A2 O'A2 C'A1
+  2'-phosphate : P'A2 OA22 OA23 OA24
+  adenine      : N9A C8A N7A C5A C6A N6A  N1A C2A N3A C4A
+
+Default centre / reactive atom: C4N (nicotinamide).
+=======================================================================

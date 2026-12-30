@@ -1,0 +1,33 @@
+{
+ "energia_hs": -7648.571612078373,
+ "energia_bs": -7648.583168345819,
+ "hs_mult": 10,
+ "mult": 2,
+ "fe_volteados": [
+  107
+ ],
+ "n_volteados": 4,
+ "pesos_volteados": [
+  0.8305961853200504,
+  0.8906505938278769,
+  0.8994705080679551,
+  0.9198178845973597
+ ],
+ "espines_hs": {
+  "107": 3.774,
+  "108": 3.88
+ },
+ "espines_bs": {
+  "107": -3.611,
+  "108": 3.913
+ },
+ "estabilidad_bs": [
+  0.007514326257350234
+ ],
+ "rotaciones": 0,
+ "ayudas_scf": {
+  "alto_espin": null,
+  "bs": null
+ },
+ "segundos": 14831.9
+}

@@ -1,0 +1,56 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "molechestra"
+version = "0.1.0"
+description = "Generalizable CLI pipeline for the preparation + MD of protein-cofactor-ligand complexes"
+readme = "README.md"
+requires-python = ">=3.10"
+# The heavy dependencies (RDKit, Vina, Meeko, AmberTools, gemmi, openbabel,
+# pdb2pqr) are installed through environment.yml (conda). Only what pip can
+# install goes here.
+dependencies = [
+    "numpy",
+]
+
+[project.optional-dependencies]
+yaml = ["pyyaml"]
+test = ["pytest"]
+
+[project.scripts]
+molechestra = "molechestra.cli:main"
+# short alias of the same command
+mch = "molechestra.cli:main"
+
+[tool.setuptools]
+packages = ["molechestra", "molechestra.analysis"]
+
+[tool.setuptools.package-data]
+# published/ goes up to 3 levels deep (residues/<entry>/, metal/<package>/original/).
+# Without these patterns a NON editable installation was left without the
+# published parameters (it did not show on the GPU station: that installation
+# is editable).
+molechestra = ["templates/*", "cofactors/*", "cofactors/published/*",
+          "cofactors/published/*/*", "cofactors/published/*/*/*",
+          "cofactors/published/*/*/*/*"]
+
+[tool.ruff]
+# Fixed on 2026-10-09: ruff's default rules minus this code's own styles (0 errors).
+# Candidates to tighten later: "B" (39x B905 zip without strict, 23x B904 raise without from).
+target-version = "py310"
+line-length = 120
+# F904: this used to name `herramientas`, renamed to `tools` by F855, so it had
+# been excluding nothing. `tools/` is first-party code and `ruff check .` passes
+# over it, so the entry is gone rather than pointed at the new name: redirecting
+# it would have dropped 93 clean files out of the lint. Every name left here has
+# to be a path that exists (tests/test_f904_renamed_paths.py). F914: the last
+# entry, the GPU station's internal folder, went too: it is not in the public
+# tree (the test failed there), and in the development tree the only Python in
+# it is under a git-ignored results folder that ruff already skips.
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F"]
+# this code's own style: `l` as a line variable, local lambdas, deliberately late imports
+ignore = ["E741", "E743", "E731", "E402"]

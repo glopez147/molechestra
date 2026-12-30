@@ -1,0 +1,31 @@
+Remark line goes here
+MASS
+
+BOND
+
+ANGLE
+ce-c2-n    68.820     123.710   same as ce-c2-na, penalty score=  3.9
+c2-n -cy   63.060     119.980   same as c2-n -c3, penalty score=  2.5
+n -c2-o    74.833     117.460   Calculated with empirical approach for n-c2-o
+
+DIHE
+ca-ca-ce-n2   4    2.800       180.000           2.000      same as X -c2-ca-X , penalty score=  1.0
+ca-ca-ce-c2   4    2.800       180.000           2.000      same as X -c2-ca-X , penalty score=  1.0
+ca-ce-n2-o    2    8.300       180.000           2.000      same as X -c2-n2-X , penalty score=  1.0
+c2-ce-n2-o    2    8.300       180.000           2.000      same as ca-ce-n2-o , penalty score= 54.0
+
+IMPROPER
+c3-o -c -o          1.1          180.0         2.0          Using general improper torsional angle  X- o- c- o, penalty score= 10.0)
+ca-ca-ca-os         1.1          180.0         2.0          Using the default value
+ca-ca-ca-ha         1.1          180.0         2.0          Using general improper torsional angle  X- X-ca-ha, penalty score= 20.0)
+ca-ca-ca-ce         1.1          180.0         2.0          Using the default value
+c2-ca-ce-n2         1.1          180.0         2.0          Using the default value
+ce-n -c2-o          1.1          180.0         2.0          Using the default value
+cy-n -c -o         10.5          180.0         2.0          Using general improper torsional angle  X- X- c- o, penalty score= 20.0)
+c -c3-n -cy         1.1          180.0         2.0          Using the default value
+ca-ca-ca-oh         1.1          180.0         2.0          Using the default value
+
+NONBON
+
+
+

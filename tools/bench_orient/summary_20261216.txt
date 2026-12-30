@@ -1,0 +1,85 @@
+entries: 36; with a top-level error: 0; PPM3 errors: 0; pymemembed errors: 0
+
+== PRIMARY (OPM slab spanned): 33 entries
+  PPM3 vs OPM angle (deg):       n=33 median=0.79 IQR=0.31-2.49 max=79.14 <= 5: 30/33 (91 %)
+  pymemembed s42 vs OPM (deg):  n=33 median=12.23 IQR=4.63-32.94 max=81.93 <= 5: 11/33 (33 %)
+  pymemembed s43 vs OPM (deg):  n=33 median=15.31 IQR=4.69-40.67 max=79.59 <= 5: 9/33 (27 %)
+  pymemembed s44 vs OPM (deg):  n=33 median=13.29 IQR=4.49-33.04 max=87.23 <= 5: 10/33 (30 %)
+  pymemembed best-E vs OPM (deg): n=33 median=13.39 IQR=4.86-39.22 max=87.23 <= 5: 9/33 (27 %)
+  PPM3 vs pymemembed s42 (deg):  n=33 median=12.48 IQR=4.57-42.46 max=82.03 <= 5: 11/33 (33 %)
+  pymemembed seed spread, max pairwise (deg): n=33 median=5.41 IQR=3.38-12.23 max=83.30 <= 5: 13/33 (39 %)
+  |midplane shift| PPM3 (A):     n=33 median=0.26 IQR=0.08-0.84 max=15.30
+  |midplane shift| pymemembed s42 (A): n=33 median=1.88 IQR=0.75-5.39 max=81.17
+  |PPM3 thickness - OPM| (A):    n=33 median=0.70 IQR=0.40-1.60 max=22.00 <= 1: 20/33 (61 %)
+  paired, closer to OPM: PPM3 31, pymemembed s42 2 (ties 0); exact sign test p = 1.31e-07
+  PPM3 flipped vs OPM with n_ter 'in': 12/33
+
+== ALL entries: 36 entries
+  PPM3 vs OPM angle (deg):       n=36 median=0.81 IQR=0.30-2.13 max=79.14 <= 5: 33/36 (92 %)
+  pymemembed s42 vs OPM (deg):  n=36 median=12.75 IQR=4.80-34.51 max=81.93 <= 5: 11/36 (31 %)
+  pymemembed s43 vs OPM (deg):  n=36 median=14.70 IQR=4.68-40.98 max=79.59 <= 5: 10/36 (28 %)
+  pymemembed s44 vs OPM (deg):  n=36 median=12.96 IQR=4.52-35.44 max=87.23 <= 5: 10/36 (28 %)
+  pymemembed best-E vs OPM (deg): n=36 median=13.33 IQR=5.39-39.89 max=87.23 <= 5: 9/36 (25 %)
+  PPM3 vs pymemembed s42 (deg):  n=36 median=12.98 IQR=4.65-44.07 max=82.03 <= 5: 12/36 (33 %)
+  pymemembed seed spread, max pairwise (deg): n=36 median=5.70 IQR=3.65-12.45 max=83.30 <= 5: 13/36 (36 %)
+  |midplane shift| PPM3 (A):     n=36 median=0.23 IQR=0.07-0.61 max=15.30
+  |midplane shift| pymemembed s42 (A): n=36 median=1.93 IQR=1.01-6.72 max=81.17
+  |PPM3 thickness - OPM| (A):    n=36 median=0.75 IQR=0.40-2.25 max=26.90 <= 1: 21/36 (58 %)
+  paired, closer to OPM: PPM3 34, pymemembed s42 2 (ties 0); exact sign test p = 1.94e-08
+  PPM3 flipped vs OPM with n_ter 'in': 13/36
+
+== stratum A1 (spanned): 10 entries
+  PPM3 vs OPM angle (deg):       n=10 median=0.84 IQR=0.47-1.71 max=8.76 <= 5: 9/10 (90 %)
+  pymemembed s42 vs OPM (deg):  n=10 median=8.67 IQR=3.98-12.48 max=21.57 <= 5: 4/10 (40 %)
+  pymemembed s43 vs OPM (deg):  n=10 median=11.60 IQR=5.96-15.83 max=19.37 <= 5: 1/10 (10 %)
+  pymemembed s44 vs OPM (deg):  n=10 median=9.81 IQR=5.86-15.30 max=18.29 <= 5: 2/10 (20 %)
+  pymemembed best-E vs OPM (deg): n=10 median=11.56 IQR=6.23-15.05 max=19.37 <= 5: 2/10 (20 %)
+  PPM3 vs pymemembed s42 (deg):  n=10 median=8.11 IQR=4.18-12.45 max=28.60 <= 5: 4/10 (40 %)
+  pymemembed seed spread, max pairwise (deg): n=10 median=4.98 IQR=3.89-7.58 max=19.33 <= 5: 5/10 (50 %)
+  |midplane shift| PPM3 (A):     n=10 median=0.28 IQR=0.09-0.74 max=1.25
+  |midplane shift| pymemembed s42 (A): n=10 median=1.30 IQR=0.51-3.62 max=5.39
+  |PPM3 thickness - OPM| (A):    n=10 median=0.70 IQR=0.30-1.95 max=4.00 <= 1: 6/10 (60 %)
+  paired, closer to OPM: PPM3 9, pymemembed s42 1 (ties 0); exact sign test p = 0.0215
+  PPM3 flipped vs OPM with n_ter 'in': 6/10
+
+== stratum A2 (spanned): 10 entries
+  PPM3 vs OPM angle (deg):       n=10 median=0.81 IQR=0.32-1.82 max=4.75 <= 5: 10/10 (100 %)
+  pymemembed s42 vs OPM (deg):  n=10 median=6.48 IQR=4.45-13.01 max=32.94 <= 5: 4/10 (40 %)
+  pymemembed s43 vs OPM (deg):  n=10 median=5.04 IQR=2.91-14.66 max=34.31 <= 5: 5/10 (50 %)
+  pymemembed s44 vs OPM (deg):  n=10 median=8.56 IQR=3.28-15.49 max=33.04 <= 5: 5/10 (50 %)
+  pymemembed best-E vs OPM (deg): n=10 median=6.48 IQR=2.39-13.14 max=33.04 <= 5: 4/10 (40 %)
+  PPM3 vs pymemembed s42 (deg):  n=10 median=6.52 IQR=4.54-13.71 max=33.06 <= 5: 4/10 (40 %)
+  pymemembed seed spread, max pairwise (deg): n=10 median=5.20 IQR=3.55-5.46 max=12.23 <= 5: 4/10 (40 %)
+  |midplane shift| PPM3 (A):     n=10 median=0.32 IQR=0.03-0.97 max=1.97
+  |midplane shift| pymemembed s42 (A): n=10 median=1.72 IQR=0.65-3.46 max=15.97
+  |PPM3 thickness - OPM| (A):    n=10 median=0.80 IQR=0.60-2.20 max=3.40 <= 1: 6/10 (60 %)
+  paired, closer to OPM: PPM3 10, pymemembed s42 0 (ties 0); exact sign test p = 0.00195
+  PPM3 flipped vs OPM with n_ter 'in': 2/10
+
+== stratum BT (spanned): 5 entries
+  PPM3 vs OPM angle (deg):       n=5 median=0.59 IQR=0.31-8.76 max=79.14 <= 5: 3/5 (60 %)
+  pymemembed s42 vs OPM (deg):  n=5 median=4.63 IQR=1.16-25.68 max=30.29 <= 5: 3/5 (60 %)
+  pymemembed s43 vs OPM (deg):  n=5 median=4.64 IQR=2.63-25.50 max=41.88 <= 5: 3/5 (60 %)
+  pymemembed s44 vs OPM (deg):  n=5 median=2.82 IQR=2.64-25.02 max=30.87 <= 5: 3/5 (60 %)
+  pymemembed best-E vs OPM (deg): n=5 median=4.63 IQR=1.21-25.68 max=41.88 <= 5: 3/5 (60 %)
+  PPM3 vs pymemembed s42 (deg):  n=5 median=4.57 IQR=1.22-20.75 max=80.78 <= 5: 3/5 (60 %)
+  pymemembed seed spread, max pairwise (deg): n=5 median=2.87 IQR=2.25-2.88 max=41.34 <= 5: 4/5 (80 %)
+  |midplane shift| PPM3 (A):     n=5 median=0.26 IQR=0.02-0.44 max=15.30
+  |midplane shift| pymemembed s42 (A): n=5 median=1.40 IQR=1.10-1.88 max=2.27
+  |PPM3 thickness - OPM| (A):    n=5 median=1.20 IQR=0.60-3.20 max=22.00 <= 1: 2/5 (40 %)
+  paired, closer to OPM: PPM3 4, pymemembed s42 1 (ties 0); exact sign test p = 0.375
+  PPM3 flipped vs OPM with n_ter 'in': 3/5
+
+== stratum BB (spanned): 8 entries
+  PPM3 vs OPM angle (deg):       n=8 median=1.27 IQR=0.17-2.72 max=3.52 <= 5: 8/8 (100 %)
+  pymemembed s42 vs OPM (deg):  n=8 median=74.31 IQR=65.25-78.92 max=81.93 <= 5: 0/8 (0 %)
+  pymemembed s43 vs OPM (deg):  n=8 median=73.59 IQR=63.22-75.01 max=79.59 <= 5: 0/8 (0 %)
+  pymemembed s44 vs OPM (deg):  n=8 median=73.83 IQR=66.41-82.07 max=87.23 <= 5: 0/8 (0 %)
+  pymemembed best-E vs OPM (deg): n=8 median=74.71 IQR=70.08-82.07 max=87.23 <= 5: 0/8 (0 %)
+  PPM3 vs pymemembed s42 (deg):  n=8 median=72.71 IQR=65.84-79.13 max=82.03 <= 5: 0/8 (0 %)
+  pymemembed seed spread, max pairwise (deg): n=8 median=27.10 IQR=12.22-47.11 max=83.30 <= 5: 0/8 (0 %)
+  |midplane shift| PPM3 (A):     n=8 median=0.26 IQR=0.10-0.46 max=0.84
+  |midplane shift| pymemembed s42 (A): n=8 median=38.60 IQR=27.58-44.96 max=81.17
+  |PPM3 thickness - OPM| (A):    n=8 median=0.60 IQR=0.25-1.00 max=1.50 <= 1: 6/8 (75 %)
+  paired, closer to OPM: PPM3 8, pymemembed s42 0 (ties 0); exact sign test p = 0.00781
+  PPM3 flipped vs OPM with n_ter 'in': 1/8

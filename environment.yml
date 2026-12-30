@@ -1,0 +1,44 @@
+# The SINGLE conda environment for molechestra: the docking stack + AmberTools 26.
+#
+# It creates the whole pipeline in one env (PROMPT spec: a single env, not 3):
+#   conda env create -f environment.yml         # (o: mamba env create -f ...)
+#   conda activate molechestra
+#   source $CONDA_PREFIX/amber.sh                # sets AMBERHOME (indispensable)
+#
+# Target: native Ubuntu (or WSL2/Ubuntu). If the conda solver gets stuck, use
+# mamba. ambertools-dac comes from the 'dacase' channel (NOT conda-forge).
+#
+# Equivalent shortcut (which also tells you what has to be downloaded by hand):
+#   molechestra install        # o:  python -m molechestra install
+name: molechestra
+channels:
+  - conda-forge
+  - bioconda
+  - dacase
+dependencies:
+  - python>=3.10
+  # --- docking / preparation stack ---
+  - numpy
+  - rdkit
+  - vina=1.2.7            # AutoDock Vina (API python: from vina import Vina)
+  - meeko=0.7.1           # mk_prepare_ligand.py + PDBQTMolecule/RDKitMolCreate
+  - pdb2pqr=3.6.1         # protonation (brings PROPKA)
+  - propka
+  - openbabel             # obabel
+  - gemmi                 # CIF->PDB
+  # --- pocket detection (active site without a cofactor) ---
+  - conda-forge::fpocket  # fpocket: candidate pockets -> docking centre/box
+  # --- AmberTools 26 (dacase channel) ---
+  - dacase::ambertools-dac=26   # antechamber, parmchk2, tleap, parmed, cpptraj, sander
+  # --- optional / utilities ---
+  - pdbfixer              # --on-gaps model: rebuild missing loops
+  - matplotlib            # figures of the HTML report of 'analyze'
+  - reduce                # in case pdb4amber asks for it
+  - pyyaml                # --config .yaml (optional)
+  - pip
+# NOTE: 'pip: -e .' is deliberately NOT here. pip resolves '.' against the
+# CURRENT DIRECTORY, not against this file, so a
+# 'conda env create -f /path/environment.yml' launched from another folder
+# would install whatever happened to be there. The package is installed separately:
+#     molechestra install                 # does it on its own (pip install -e <repo>)
+#     pip install -e .               # by hand, FROM the repo, with the env active
