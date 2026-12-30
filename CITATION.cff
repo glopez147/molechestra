@@ -10,6 +10,16 @@ authors:
     email: gonzalomlp@fq.edu.uy
     affiliation: Facultad de Quimica, Universidad de la Republica, Uruguay
 repository-code: https://github.com/glopez147/molechestra
+# Concept DOI (Zenodo): always resolves to the latest version. The DOI of each
+# version is listed under identifiers.
+doi: 10.5281/zenodo.25780725
+identifiers:
+  - type: doi
+    value: 10.5281/zenodo.25780725
+    description: Concept DOI, all versions
+  - type: doi
+    value: 10.5281/zenodo.25780726
+    description: Version 0.1.0
 abstract: >-
   molechestra turns a protein structure, a cofactor and a ligand SMILES into
   solvated AMBER topologies, molecular dynamics inputs and a replica

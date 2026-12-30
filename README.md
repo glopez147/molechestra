@@ -1,5 +1,7 @@
 # molechestra
 
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25780725.svg)](https://doi.org/10.5281/zenodo.25780725)
+
 A **general-purpose CLI pipeline** for the preparation and molecular dynamics
 (MD) of **protein–cofactor–ligand** complexes. Given any protein, any cofactor
 and any ligand (as SMILES), it reproducibly produces solvated
