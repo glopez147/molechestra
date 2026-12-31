@@ -114,6 +114,12 @@ def test_f387_every_option_whose_help_names_another_one_was_looked_at(parser):
         # groups). That is a pointer, not a dependency: --keep-ions works on
         # its own and `metalsites._Detector._fes` never reads it.
         "keep_ions",
+        # F943: its "only with one ligand in the site" is a condition of the
+        # SYSTEM (how many ligands the prmtop has), not of another flag: the
+        # window has no prmtop to ask. `analyze` aborts when it is passed to
+        # a system with more than one ligand
+        # (test_f943_an_explicit_ligand_mask_with_two_ligands_aborts).
+        "cluster_mask",
     }
     missing = []
     for s in gui.subcommands(parser):

@@ -2673,6 +2673,79 @@ through `MDPREP_VINA_GPU`). See ANALISIS.md. The verification with real runs is 
 
 ---
 
+#### 5.29.1 Massive screening: one invocation per batch (`--gpu-screen`, 2026-12-30)
+
+`molechestra batch --dock-engine vina-gpu` used to spend **one process of the binary per
+ligand**, and each of those takes ~11 450 MiB of the card (F194), rebuilds the affinity
+grids of the receptor and reloads the OpenCL context. The binary already accepts a whole
+directory of ligands in a single invocation (`--ligand_directory` / `--output_directory`,
+documented in the upstream README and announced by `main.cpp` as "Using virtual sreening
+mode"), which amortises everything that is per RECEPTOR over the whole batch.
+
+| flag | default | what it is |
+|---|---|---|
+| `--gpu-screen` | off (opt-in) | group the docking of a `batch` into invocations of several ligands |
+| `--gpu-batch-size` | `gpuscreen.BATCH_SIZE_DEFAULT` (chosen, **not** measured) | ligands per invocation |
+| `--gpu-mem-limit` | the `MemAvailable` of the machine | host memory budget, in MiB |
+
+**Where it sits in the pipeline.** `batch` runs in three passes: `…→recprep` for every
+substrate (the stage that writes `receptor.pdbqt`, which the grouped pass reads), then the
+grouped docking (`molechestra/gpuscreen.py`), then `dock→…`. The grouped pass only
+PRE-COMPUTES the pose files at the paths `s05_dock` will ask for, plus an index
+(`dock_gpu_batch.json`); `dockengines.dock_one_gpu` takes them only if receptor, centre,
+box, parameters, binary, compiled kernels, seed, **the ligand itself (md5) and the
+composition of the batch** match, and only when the run asked for `--gpu-screen` and not
+for `--force` (F960, F966). **Single source of truth is kept**: convergence, records and
+`state.json` are still written by `s05_dock` (which now also records `batched` per run and
+`runs_batched`). The ligands that cannot go into a grouped invocation (F931 limits, F233
+rings, F9 box) are detected over the whole library in `gpuscreen.plan`, named, and left
+out of the batch instead of ending the campaign (F962, F967).
+
+**What it costs scientifically (F929, declared):** inside one invocation the ligands share
+the random generator, so a batched pose is not bit-identical to that ligand docked alone
+with the same seed. It is the same search with another draw, and the size of that draw was
+measured **on one system and one ligand**: 1OWE, 22 heavy atoms, top-1 pose, changing only
+the seed, n = 12, −8.605 ± 0.020 kcal/mol (F193, and the campaign file
+`<lab-server>:~/vina_gpu_20261119/resultados/analisis_completo.txt`). Carrying that to a
+library of ligands of up to 129 atoms is an **extrapolation**, which is measurement 4
+below. Nor does the same batch composition guarantee the same result: the order the binary
+reads the directory in is `directory_iterator`'s and the standard does not specify it. All
+of that is why the flag is opt-in and the manifest of each batch is persisted.
+
+**Pending measurement on a real GPU [HIPO].** Nothing of this was measured on a GPU: the
+lab machines are running production MD. The plan, to be run when one frees up (it does not
+need a long queue: ~1 h on one card):
+
+1. **Speed-up.** One receptor (1OWE), N = 200 prepared ligands, same box and
+   `--dock-preset screen`. (a) `molechestra batch … --dock-engine vina-gpu` without
+   `--gpu-screen`; (b) the same with `--gpu-screen --gpu-batch-size 200`. Measure the wall
+   time of the `dock` stage of each (`/usr/bin/time -v`). **No threshold is set in advance**:
+   nobody has published a speed-up for `--ligand_directory` and inventing a number here
+   would be inventing it twice (once as a criterion, once as a result). What is reported is
+   the ratio with its n, next to what it is supposed to amortise (the OpenCL context and the
+   grids of the receptor, which are per invocation): if the ratio is close to 1 the fixed
+   cost is not what the reading of the source says it is, and §5.29.1 says so.
+2. **Host memory per ligand (the number F930 lacks).** `--gpu-batch-size` 25, 50, 100, 200,
+   400 with the same library, reading `Maximum resident set size` from `/usr/bin/time -v`
+   for each invocation — which is the tool the code itself now uses to size the batch
+   (F961). Fit peak = a + b·n; `b` is the MiB per ligand, and it is the number that replaces
+   the chosen default with a measured one.
+3. **GPU memory.** `nvidia-smi --query-gpu=memory.used --format=csv -l 1` during a batch of
+   400: check that it stays flat (the per-ligand buffers are released in the loop) and
+   around the ~11 450 MiB of F194. If it grows with n, the reading of the source is wrong
+   and `--gpu-screen` has to cap the batch by VRAM as well.
+4. **How much the batch moves the result (F929), which is the measurement that closes the
+   extrapolation above.** 20 ligands docked (a) alone with seed 42 and (b) inside a batch of
+   20 with the same seed, choosing them so that the SIZE range of the library is covered and
+   not only small ligands. Report ΔE per ligand and the RMSD of the top-1 pose, and compare
+   the distribution against the seed-to-seed spread of F193 and of the campaign file named
+   above (±0.02 kcal/mol, RMSD 0.165 ± 0.092 Å, **n = 1 ligand**). Criterion: if the batch
+   moves things more than changing the seed does, the reading of F929 is incomplete and it
+   has to be said.
+5. **A ligand that fails inside the batch.** Put a 140-atom ligand into the directory,
+   bypassing the F931 check, and confirm that the invocation returns the other results and
+   that molechestra reports exactly that one as missing.
+
 ### 5.30 Membrane systems: `--membrane` (2026-11-20)
 
 First item of §13.1 closed. Until now mdprep solvated everything in a box of
@@ -3769,6 +3842,75 @@ and the decision is the user's.
 
 **Tests:** `tests/test_f595_site_gate.py` (the bash ones run on Linux; on Windows `shutil.which`
 does not find the fake cpptraj without an extension and they are skipped with the reason stated).
+
+### 5.38 Choosing the clustering: the four cpptraj algorithms (2026-12-30, F940-F949)
+
+**What there was.** `analyze --analyses cluster` emitted one hard-wired cpptraj line,
+`rms nofit hieragglo clusters <N> averagelinkage sieve <N>`, and the console could only change the
+two `<N>` (`--clusters`, `--sieve`). The algorithm, the linkage, the distance metric, how the sieved
+frames are restored, which frame represents a cluster and which atoms are clustered were all
+decisions taken inside the program and not reachable from outside.
+
+**What there is.** `molechestra/analysis/clustering.py`: ONE table (`OPTIONS`) that declares, for every
+option, its console flag, its cpptraj keyword and which algorithms accept it. The validation and the
+rendering of the command both read that table, so the console and what cpptraj gets cannot drift
+apart. `AnaCfg.cluster` holds the resolved configuration and is the authority; `AnaCfg.clusters` and
+`AnaCfg.sieve` are kept in step with it in `__post_init__` so there is still one value for each.
+
+- **Algorithms:** `hieragglo` (default, with `single`/`average`/`complete` linkage, `epsilon` or
+  `clusters` as the stopping criterion, and `epsilonplot`), `kmeans` (`clusters`, `randompoint`,
+  `kseed`, `maxit`), `dbscan` (`minpoints`, `epsilon`, `kdist`/`kfile`) and `dpeaks` (`epsilon`,
+  `noise`, `dvdfile`, `choosepoints`, `distancecut`, `densitycut`, `runavg`, `deltafile`, `gauss`).
+- **Metric:** `rms` (default), `srmsd`, `dme`, `qrmsd`, with `mass` and `nofit` emitted only for the
+  metrics that document them.
+- **Transversal:** `sieve` (with `random`, `sieveseed`, the restore method and `repsilon`),
+  `bestrep`/`savenreps`, `pairwisecache`, and the diagnostics `sil`, `cpopvtime`, `avgout`.
+- **Atoms:** the ligand is still its heavy atoms by default (`--cluster-include-h` adds the
+  hydrogens, `--cluster-mask` writes the mask out) and the protein is still `@CA`
+  (`--cluster-bb-mask ca|backbone|heavy|<mask>`).
+
+**The defaults do not change.** A run with no new flag emits exactly the line it emitted before, for
+the ligand and for the backbone; that is what `test_f940_the_default_command_is_the_one_that_always_ran`
+pins.
+
+**The run says which clustering it ran.** `clustering.settings()` goes into `summary.json` as
+`cluster_settings` and `methods._cluster_sentence` writes one sentence of the methods section from it,
+in both languages: "binding-mode clustering" was the same text for `hieragglo clusters 5` and for
+DBSCAN, and those are not the same method. `gui.RULES` greys out every parameter that belongs to
+another algorithm, so the window cannot build a command that `analyze` would reject.
+
+**What the scientific review changed before this was merged (F945-F949).** The review ran the real
+binary (CPPTRAJ V7.6.2) instead of trusting the tests, and found that the guard of F942 had been
+written for the right reason and applied to half the cases. `dme` does not see an 8 A translation
+(measured: cluster distance 0.000 against 7.950 for `rms nofit`), yet the run kept saying "it groups
+by the POSITION of the molecule in the site" in the script, in `summary.json` and in the methods
+section. The rule is now the metric's, not the flag's: whatever does not honour `nofit` cannot
+measure a position, so it aborts, and what gets reported is the fit cpptraj APPLIED
+(`ClusterCfg.fit_description`). Along with it: a `--cluster-kdist` pass no longer reports a DBSCAN
+that never ran, the noise of DBSCAN/DPeaks is read off `clust_*_info.dat` and written under the
+tables (otherwise the fractions stop adding up to 1 and nothing says why), and a free mask with
+blanks or empty aborts instead of silently becoming "every heavy atom of the system" or "all the
+atoms".
+
+**Nothing silent.** cpptraj ignores a keyword its algorithm does not use, so `kmeans epsilon 2.0` ran
+with the DEFAULT number of clusters and nobody was told the epsilon had done nothing. Now a
+parameter of another method aborts naming the method it belongs to; `hieragglo` with both stopping
+criteria aborts (cpptraj does not document which wins); `qrmsd` where the clustering is measured
+without fitting aborts (cpptraj has no `nofit` for it, and the binding-mode clustering would quietly
+become a conformational one); and `--cluster-sieve-random` gets `sieveseed 42` because cpptraj's own
+seed is the wall-clock time, which §2 ("Reproducible: fixed seeds") does not allow.
+
+**Sources.** Every keyword and every default is from `cpptraj help cluster` of CPPTRAJ **V7.6.2**
+(the binary AmberTools 26 ships, read on the project's conda env), from the **Amber 2025 Reference
+Manual §37.12.5 `cluster`, pp. 852-860**, and from `Amber-MD/cpptraj doc/cpptraj.lyx` (identical in
+tag `v7.00.0`, which precedes V7.6.2, and in master V7.17.3). They are listed in
+`clustering.SOURCES`. **Deliberately left out**, with the reason in the module docstring: `nocluster`
+(in the master manual but **not** in `help cluster` of V7.6.2), `readinfo`/`cnvtset`/
+`useframesincache`, the `data`/`euclid`/`manhattan`/`wgt` metric on data sets, the pairwise-matrix
+files (`pairdist`, `loadpairdist`, `savepairdist`, `pwrecalc`), `clusterout`/`singlerepout`,
+`summarysplit`/`splitframe`, `assignrefs` and `drawgraph`.
+
+**Tests:** `tests/test_f940_clustering_options.py`.
 
 ## 6. Modes of operation
 

@@ -34,6 +34,10 @@ jobs:
           # the library keys are covered, which is where the serious failures
           # live.
           pip install pytest numpy rdkit pyyaml
+          # F936: the packaging tests build a real wheel with the installed
+          # setuptools (no network) and skip below the version [build-system]
+          # asks for; tomli reads pyproject.toml on 3.10 (3.11+ has tomllib).
+          pip install "setuptools>=77" "tomli; python_version < '3.11'"
           pip install -e .
 
       - name: pytest (whole suite except acceptance)

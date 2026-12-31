@@ -288,7 +288,7 @@ def _run_cpptraj(work: Path, cpptraj: str, name: str, script: str) -> None:
              f"{cpptraj} -i {_q(in_path)} 2>&1 | tee {_q(log_path)}\n")
     run_script(shell, stage="site-check", work=Path(work),
                name=name, amber=True, tag=name)
-    _check_cpptraj_log(log_path, name)
+    _check_cpptraj_log(log_path, name, Path(work))
 
 
 # --------------------------------------------------------------------------- #

@@ -32,7 +32,9 @@ import time
 import traceback
 from pathlib import Path
 
-from . import STAGES, __version__, dockengines, dockparams, s12_analyze
+from . import (STAGES, __version__, dockengines, dockparams, gpuscreen,
+               s12_analyze)
+from .analysis import clustering
 from . import export as export_mod
 from . import methods as methods_mod
 from .config import load_config, merge_config_into_args
@@ -624,6 +626,32 @@ def build_parser() -> argparse.ArgumentParser:
                         "upstream Makefile compiles with -DSMALL_BOX) or "
                         f"{dockengines.GPU_BOX_MAX_LARGE:.0f} (-DLARGE_BOX): "
                         "it DECLARES how you compiled it, it enlarges nothing")
+    d.add_argument("--gpu-screen", action="store_true",
+                   help="only 'batch' with --dock-engine vina-gpu: dock the "
+                        "ligands of the library in GROUPS, with ONE "
+                        "invocation of the binary per batch "
+                        "(--ligand_directory) instead of one process per "
+                        "ligand. The receptor grids are built once per batch "
+                        "and not once per ligand. It does not apply to "
+                        "--proteins-file/--proteins-dir (every protein is "
+                        "another receptor). CAREFUL (F929): inside one "
+                        "invocation the random stream is shared, so a pose "
+                        "is not bit-identical to the one of the same ligand "
+                        "docked alone with the same seed, and not even the "
+                        "same batch can be promised bit for bit")
+    d.add_argument("--gpu-batch-size", type=int, default=None, metavar="N",
+                   help="only --gpu-screen: ligands per invocation (default "
+                        f"{gpuscreen.BATCH_SIZE_DEFAULT}). The binary writes "
+                        "the poses only at the END of the invocation, so a "
+                        "batch that falls is a batch that is lost")
+    d.add_argument("--gpu-mem-limit", type=int, default=None, metavar="MiB",
+                   help="only --gpu-screen: host memory budget for the "
+                        "binary (default: the MemAvailable of the machine). "
+                        "The peak of each invocation is measured with GNU "
+                        "`/usr/bin/time -v` (that invocation and no other "
+                        "process) and the following batches are shrunk so "
+                        "that they fit; where GNU time is missing there is no "
+                        "measurement and the batch is used as given")
     d.add_argument("--exhaustiveness", type=int, default=None,
                    help="Vina search effort (default from the preset: 32). "
                         "Above ~32 the improvement is marginal. Does NOT "
@@ -1408,14 +1436,169 @@ def build_parser() -> argparse.ArgumentParser:
                           "cpptraj's, which only excludes those within the "
                           "same residue)")
     ana.add_argument("--clusters", type=int, default=None, metavar="N",
-                     help="how many clusters to ask for (default 5)")
+                     help="how many clusters to ask for (default 5). "
+                          "hieragglo: stop when that many are left; kmeans: "
+                          "how many are built. dbscan and dpeaks find the "
+                          "number on their own and do NOT take it")
     ana.add_argument("--sieve", type=int, default=None, metavar="N",
                      help="clustering: cluster with 1 in every N frames and "
                           "assign the rest afterwards (default 10). Without "
-                          "this the distance matrix does not fit in memory")
+                          "this the distance matrix does not fit in memory. "
+                          "0 = every frame")
     ana.add_argument("--cluster-backbone", action="store_true",
                      help="besides the ligand, cluster the backbone "
                           "(conformational states of the protein)")
+    # ---- which clustering, and the parameters of each one (F940-F944) ----
+    # Every name and every default is the one of cpptraj; the table that
+    # validates them and renders them is analysis/clustering.py.
+    ana.add_argument("--cluster-algorithm", dest="cluster_algorithm",
+                     default=None, choices=clustering.ALGORITHMS,
+                     help="clustering algorithm (default hieragglo, which is "
+                          "also cpptraj's). hieragglo returns the number of "
+                          "clusters you ask for; dbscan and dpeaks find how "
+                          "many there are and label the rest as noise; "
+                          "kmeans is the cheap one for a big set")
+    ana.add_argument("--cluster-linkage", dest="cluster_linkage",
+                     default=None, choices=tuple(clustering.LINKAGES),
+                     help="hieragglo: distance between two clusters - single "
+                          "(nearest members), average (default) or complete "
+                          "(farthest members)")
+    ana.add_argument("--cluster-epsilon", dest="cluster_epsilon", type=float,
+                     default=None, metavar="X",
+                     help="hieragglo: stop when the minimum distance between "
+                          "clusters passes X (instead of --clusters); "
+                          "dbscan: distance cutoff between points "
+                          "(MANDATORY); dpeaks: radius of the local density "
+                          "(MANDATORY). In A, with the chosen metric")
+    ana.add_argument("--cluster-epsilonplot", dest="cluster_epsilonplot",
+                     action="store_true",
+                     help="hieragglo: write number of clusters vs epsilon, "
+                          "to choose where to cut")
+    ana.add_argument("--cluster-minpoints", dest="cluster_minpoints",
+                     type=int, default=None, metavar="N",
+                     help="dbscan: minimum number of points that form a "
+                          "cluster (MANDATORY)")
+    ana.add_argument("--cluster-kdist", dest="cluster_kdist", type=int,
+                     default=None, metavar="K",
+                     help="dbscan: write the K-dist plot to choose minpoints "
+                          "and epsilon. In that pass cpptraj clusters "
+                          "NOTHING (Amber25 manual, p. 858)")
+    ana.add_argument("--cluster-randompoint", dest="cluster_randompoint",
+                     action="store_true",
+                     help="kmeans: randomise the initial points (cpptraj "
+                          "recommends it)")
+    ana.add_argument("--cluster-kseed", dest="cluster_kseed", type=int,
+                     default=None, metavar="N",
+                     help="kmeans: seed of the random initial points")
+    ana.add_argument("--cluster-maxit", dest="cluster_maxit", type=int,
+                     default=None, metavar="N",
+                     help="kmeans: maximum number of iterations (cpptraj's "
+                          "default: 100)")
+    ana.add_argument("--cluster-noise", dest="cluster_noise",
+                     action="store_true",
+                     help="dpeaks: treat every point within epsilon of "
+                          "another cluster as noise")
+    ana.add_argument("--cluster-choosepoints", dest="cluster_choosepoints",
+                     default=None, choices=clustering.CHOOSEPOINTS,
+                     help="dpeaks: how the cluster centres are chosen. "
+                          "Without it cpptraj only writes the decision graph "
+                          "(density vs distance) and clusters nothing, which "
+                          "is the recommended first pass")
+    ana.add_argument("--cluster-distancecut", dest="cluster_distancecut",
+                     type=float, default=None, metavar="X",
+                     help="dpeaks + choosepoints manual: minimum distance of "
+                          "a centre, read off the decision graph")
+    ana.add_argument("--cluster-densitycut", dest="cluster_densitycut",
+                     type=float, default=None, metavar="X",
+                     help="dpeaks + choosepoints manual: minimum density of "
+                          "a centre, read off the decision graph")
+    ana.add_argument("--cluster-gauss", dest="cluster_gauss",
+                     action="store_true",
+                     help="dpeaks: density with Gaussian kernels instead of "
+                          "a discrete count")
+    ana.add_argument("--cluster-metric", dest="cluster_metric", default=None,
+                     choices=clustering.METRICS,
+                     help="distance between two frames: rms (default), srmsd "
+                          "(symmetry-corrected: equivalent atoms of a phenyl "
+                          "or a carboxylate do not count as a change), dme "
+                          "(distance matrix) or qrmsd (quaternion, faster). "
+                          "dme and qrmsd cannot measure WHERE the molecule "
+                          "is: with them the clustering is conformational")
+    ana.add_argument("--cluster-mass", dest="cluster_mass",
+                     action="store_true",
+                     help="mass-weight the RMSD of the clustering")
+    ana.add_argument("--cluster-fit", dest="cluster_fit", default=None,
+                     choices=clustering.FIT_MODES,
+                     help="whether the frames are fitted before measuring. "
+                          "auto (default) = the LIGAND without fitting "
+                          "(binding modes: WHERE it sits) and the BACKBONE "
+                          "with fitting (conformation). 'fit' on the ligand "
+                          "clusters by its internal conformation")
+    ana.add_argument("--cluster-mask", dest="cluster_mask", default=None,
+                     metavar="MASK",
+                     help="cpptraj mask of the LIGAND clustering, instead of "
+                          "its heavy atoms (':5&!@H='). No blanks in it. "
+                          "Only with one ligand in the site")
+    ana.add_argument("--cluster-bb-mask", dest="cluster_bb_mask",
+                     default=None, metavar="ca|backbone|heavy|MASK",
+                     help="atoms of the --cluster-backbone clustering: 'ca' "
+                          "(default, @CA), 'backbone' (@CA,C,N), 'heavy' "
+                          "(every heavy atom, side chains included) or a "
+                          "cpptraj mask written out")
+    ana.add_argument("--cluster-include-h", dest="cluster_include_h",
+                     action="store_true",
+                     help="cluster the ligand WITH its hydrogens. By default "
+                          "only the heavy atoms: the hydrogens mostly say "
+                          "how the methyls rotate and dominate the RMSD")
+    ana.add_argument("--cluster-sieve-random", dest="cluster_sieve_random",
+                     action="store_true",
+                     help="take the sieved frames at random instead of every "
+                          "Nth (a periodic sieve can beat against a periodic "
+                          "motion)")
+    ana.add_argument("--cluster-sieve-seed", dest="cluster_sieve_seed",
+                     type=int, default=None, metavar="N",
+                     help=f"seed of the random sieving (default "
+                          f"{clustering.SIEVE_SEED}; cpptraj's own is the "
+                          "wall-clock time, which is not reproducible)")
+    ana.add_argument("--cluster-sieve-restore", dest="cluster_sieve_restore",
+                     default=None, choices=clustering.RESTORE,
+                     help="how a sieved frame is put back into a cluster: "
+                          "closestcentroid (cpptraj's default for "
+                          "hieragglo/kmeans), sievetocentroid (its default "
+                          "for dbscan/dpeaks) or sievetoframe (slower and "
+                          "more accurate)")
+    ana.add_argument("--cluster-repsilon", dest="cluster_repsilon",
+                     type=float, default=None, metavar="X",
+                     help="epsilon used to put the sieved frames back")
+    ana.add_argument("--cluster-bestrep", dest="cluster_bestrep",
+                     default=None, choices=clustering.BESTREP,
+                     help="how the representative frame of a cluster is "
+                          "chosen: cumulative (cpptraj's default without "
+                          "sieving), centroid (its default with sieving) or "
+                          "cumulative_nosieve")
+    ana.add_argument("--cluster-savenreps", dest="cluster_savenreps",
+                     type=int, default=None, metavar="N",
+                     help="how many representatives per cluster are written "
+                          "(cpptraj's default: 1)")
+    ana.add_argument("--cluster-pairwise-cache",
+                     dest="cluster_pairwise_cache", default=None,
+                     choices=clustering.PAIRWISE_CACHE,
+                     help="where the pairwise distance matrix lives: mem "
+                          "(cpptraj's default), disk or none. 'disk' is what "
+                          "lets a run without sieving finish")
+    ana.add_argument("--cluster-silhouette", dest="cluster_silhouette",
+                     action="store_true",
+                     help="silhouette per cluster and per frame: a cluster "
+                          "entirely below the average means the clustering "
+                          "is poor")
+    ana.add_argument("--cluster-pop-vs-time", dest="cluster_pop_vs_time",
+                     action="store_true",
+                     help="population of each cluster versus time (whether a "
+                          "state is visited once or all along)")
+    ana.add_argument("--cluster-avgout", dest="cluster_avgout",
+                     action="store_true",
+                     help="average structure of each cluster, in PDB, next "
+                          "to the representatives")
     ana.add_argument("--pca-modes", type=int, default=None, metavar="N",
                      help="how many principal components to project "
                           "(default 3)")

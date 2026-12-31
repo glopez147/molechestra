@@ -13,8 +13,10 @@ from typing import TYPE_CHECKING
 
 from .. import convergence as cv
 from .. import report
+from . import clustering
 from .energy import _summarise_mmgbsa, mmgbsa_runs
 from .summary import (
+    _cluster_noise,
     _convergence,
     _frames_per_replica,
     _read_dat,
@@ -171,17 +173,32 @@ def _summarize(cfg: AnaCfg, done: list[str]) -> dict:
         # --extra-ligand: each ligand of the set was clustered on its own, and
         # the table of the main one says nothing about the others
         res["clusters_lig"] = []
+        # F947: dbscan and dpeaks leave frames OUT of every cluster (noise).
+        # Without this the fractions of the table do not add up to 1 and
+        # nothing says why.
+        noise: dict = {}
         for rn in cfg.topo.ligand_resnames:
             tag = cfg.topo.series_tag(rn)
             cl = _summarise_clusters(
                 cfg.data / f"clust_lig{tag}_summary.dat")
+            n = _cluster_noise(cfg.data / f"clust_lig{tag}_info.dat")
             if not tag:
                 res["clusters_lig"] = cl
+                noise["clusters_lig"] = n
             elif cl:
                 res.setdefault("clusters_extra_lig", {})[rn] = cl
+                noise[rn] = n
         if cfg.cluster_bb:
             res["clusters_bb"] = _summarise_clusters(
                 cfg.data / "clust_bb_summary.dat")
+            noise["clusters_bb"] = _cluster_noise(
+                cfg.data / "clust_bb_info.dat")
+        res["clusters_noise"] = {k: v for k, v in noise.items()
+                                 if v is not None}
+        # F940: WHICH clustering produced those populations. Same reason as
+        # the natcontacts block below: without the algorithm, the metric and
+        # the parameters the table cannot be reproduced or cited.
+        res["cluster_settings"] = clustering.settings(cfg.cluster)
 
     if "natcontacts" in done:
         # how 'native' was defined: without this Q cannot be reproduced or cited
@@ -898,6 +915,22 @@ def _markdown_gamd(gm: dict) -> list[str]:
     return L
 
 
+def _noise_note(res: dict, key: str, n_clusters: int) -> list[str]:
+    """F947: the frames that did NOT go into any cluster.
+
+    With hieragglo and kmeans every frame lands in a cluster and the
+    fractions add up to 1, which is what a reader of these tables has learnt.
+    DBSCAN and DPeaks label the sparse frames as NOISE (cluster -1): the
+    fractions then add up to less than 1 and nothing in the table said so.
+    """
+    n = (res.get("clusters_noise") or {}).get(key)
+    if not n or not n_clusters:
+        return []
+    return [f"**{n} frame(s) ended up as noise** (cluster -1 in the .dat): "
+            "they reached no cluster of the chosen density, are NOT in this "
+            "table and are why the fractions do not add up to 1.", ""]
+
+
 def _extra_cluster_tables(res: dict) -> list[str]:
     """--extra-ligand: one clustering table per OTHER ligand of the set.
 
@@ -913,6 +946,7 @@ def _extra_cluster_tables(res: dict) -> list[str]:
             L.append(f"| {c['cluster']} | {c['frames']} | "
                      f"{c['fraction']} | {c.get('avg_dist', '-')} |")
         L += ["", f"Representatives in PDB: `clusters_lig_{rn}/`.", ""]
+        L += _noise_note(res, rn, len(rows))
     return L
 
 
@@ -1108,6 +1142,7 @@ def _markdown(cfg: AnaCfg, res: dict) -> str:
             folder = ("clusters_lig" if key == "clusters_lig"
                       else "clusters_bb")
             L += ["", f"Representatives in PDB: `{folder}/`.", ""]
+            L += _noise_note(res, key, len(res[key]))
     L += _extra_cluster_tables(res)
 
     # --- contacts ---

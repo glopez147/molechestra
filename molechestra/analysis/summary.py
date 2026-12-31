@@ -519,6 +519,31 @@ def _summarise_pca(cfg: AnaCfg) -> dict:
     return out
 
 
+def _cluster_noise(path: Path) -> int | None:
+    """Frames that ended up in NO cluster, from `clust_*_info.dat`.
+
+    F947 (scientific review of 2026-12-30): DBSCAN and DPeaks label as NOISE
+    whatever does not reach the density they need, and those frames are NOT
+    in the summary (they come out as cluster -1 in `clust_*.dat`). Measured on
+    cpptraj V7.6.2 with 8 frames: the summary showed one cluster with
+    `Frac 0.625` and the info file `#Number_of_noise_frames: 3`. Without
+    reading this, the report printed fractions adding up to 0.625 under a
+    table that with hieragglo/kmeans always added up to 1, and said nothing.
+
+    None = there is no info file (nothing can be said). 0 = there is one and
+    it reports no noise, which is the normal case for hieragglo/kmeans."""
+    if not path.exists():
+        return None
+    for line in path.read_text(encoding="utf-8",
+                               errors="replace").splitlines():
+        if line.startswith("#Number_of_noise_frames:"):
+            try:
+                return int(line.split(":", 1)[1])
+            except ValueError:
+                return None
+    return 0
+
+
 def _summarise_clusters(path: Path) -> list[dict]:
     """clust_*_summary.dat -> population and internal RMSD of each cluster."""
     if not path.exists():

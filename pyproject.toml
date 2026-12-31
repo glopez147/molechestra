@@ -39,8 +39,28 @@ molechestra = "molechestra.cli:main"
 # short alias of the same command
 mch = "molechestra.cli:main"
 
-[tool.setuptools]
-packages = ["molechestra", "molechestra.analysis"]
+# F936: the data folders (templates/, cofactors/, cofactors/published/...) are
+# importable namespace packages for Python, so a hand-written `packages` list
+# without them made setuptools warn "Package ... is absent from the `packages`
+# configuration" and announce it may stop shipping their files. Namespace
+# discovery is the layout the setuptools guide recommends for data
+# subdirectories (https://setuptools.pypa.io/en/latest/userguide/datafiles.html,
+# "Subdirectory for Data Files"). `include` keeps tests/ and tools/ out;
+# `exclude` keeps out the local parameter cache that a run writes under
+# cofactors/ (git-ignored, F913) and bytecode folders, should a build ever
+# start from a work tree instead of a clean checkout.
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["molechestra*"]
+exclude = [
+    "molechestra.cofactors.ligands*",
+    "molechestra.cofactors.cofactors*",
+    "molechestra.cofactors.residues*",
+    "molechestra.cofactors.structures*",
+    "molechestra.cofactors.metal_mcpb*",
+    "*__pycache__",
+]
+namespaces = true
 
 [tool.setuptools.package-data]
 # published/ goes up to 3 levels deep (residues/<entry>/, metal/<package>/original/).

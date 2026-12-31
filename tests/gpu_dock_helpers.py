@@ -69,7 +69,10 @@ def args(**kw) -> argparse.Namespace:
             "spacing": None, "max_evals": None, "seed": None, "sf": None,
             "dock_engine": None, "vina_gpu_bin": None, "gpu_thread": None,
             "gpu_search_depth": None, "gpu_box_limit": None, "box": None,
-            "no_ligand": False}
+            "no_ligand": False,
+            # F928: grouped screening (one invocation per batch of ligands)
+            "gpu_screen": False, "gpu_batch_size": None,
+            "gpu_mem_limit": None, "output": None}
     base.update(kw)
     return argparse.Namespace(**base)
 

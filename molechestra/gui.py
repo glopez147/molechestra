@@ -318,6 +318,50 @@ _add(["keep_superseded"], lambda v, s: _is_set(v.get("publish_residues")),
          "needs --publish-residues")
 
 
+# F940: each clustering algorithm takes its OWN parameters. cpptraj silently
+# ignores a keyword its algorithm does not use, so `analyze` aborts when one
+# is passed (analysis/clustering.py) and the window greys it out instead of
+# offering a field that would make the run fail.
+def _cluster_algorithm(v) -> str:
+    from .analysis.clustering import DEFAULT_ALGORITHM
+    return str(v.get("cluster_algorithm") or DEFAULT_ALGORITHM).lower()
+
+
+_add(["cluster_linkage", "cluster_epsilonplot"],
+         lambda v, s: _cluster_algorithm(v) == "hieragglo",
+         "needs --cluster-algorithm hieragglo")
+_add(["cluster_randompoint", "cluster_kseed", "cluster_maxit"],
+         lambda v, s: _cluster_algorithm(v) == "kmeans",
+         "needs --cluster-algorithm kmeans")
+_add(["cluster_minpoints", "cluster_kdist"],
+         lambda v, s: _cluster_algorithm(v) == "dbscan",
+         "needs --cluster-algorithm dbscan")
+_add(["cluster_noise", "cluster_choosepoints", "cluster_distancecut",
+          "cluster_densitycut", "cluster_gauss"],
+         lambda v, s: _cluster_algorithm(v) == "dpeaks",
+         "needs --cluster-algorithm dpeaks")
+_add(["cluster_epsilon"],
+         lambda v, s: _cluster_algorithm(v) != "kmeans",
+         "kmeans takes no epsilon")
+_add(["clusters"],
+         lambda v, s: _cluster_algorithm(v) in ("hieragglo", "kmeans"),
+         "dbscan and dpeaks find the number of clusters on their own")
+_add(["cluster_kseed"], lambda v, s: bool(v.get("cluster_randompoint")),
+         "needs --cluster-randompoint")
+_add(["cluster_distancecut", "cluster_densitycut"],
+         lambda v, s: str(v.get("cluster_choosepoints") or "") == "manual",
+         "needs --cluster-choosepoints manual")
+_add(["cluster_bb_mask"], lambda v, s: bool(v.get("cluster_backbone")),
+         "needs --cluster-backbone")
+_add(["cluster_sieve_seed"],
+         lambda v, s: bool(v.get("cluster_sieve_random")),
+         "needs --cluster-sieve-random")
+_add(["cluster_repsilon"],
+         lambda v, s: str(v.get("cluster_sieve_restore") or "")
+         in ("sievetoframe", "sievetocentroid"),
+         "needs --cluster-sieve-restore sievetoframe or sievetocentroid")
+
+
 def _seeds_for(v) -> str | None:
     from .s11_mdinputs import DEFAULT_REPLICAS, _parse_seeds
     try:

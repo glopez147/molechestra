@@ -4035,7 +4035,7 @@ equilibration.
 | `pca` | Principal components of the CAs: eigenvalues, % of variance, per-frame projection (the PC1–PC2 landscape is plotted from that) and the modes in NMD format for VMD |
 | `cluster` | **Ligand binding modes** (clustering without fitting) with a representative PDB of each cluster |
 | `dist` | **Reactive distance**: the pair that defines the reaction coordinate, with the % of the time below the threshold |
-| `hbonds` | Ligand↔protein and cofactor↔protein hydrogen bonds |
+| `hbonds` | Ligand↔protein and cofactor↔protein hydrogen bonds. The donors and acceptors are the nitrogens and oxygens **by element** (cpptraj `@/N,O`), not by atom name: a ligand or a cofactor whose parameters name the atoms in any other way (`--cofactor-prep`, `--cofactor-lib`) is measured just the same |
 | `contacts` | Residues in contact with the ligand (< 4.5 Å) |
 | `natcontacts` | **Native contacts (Q)** within a group of residues or between two. Outside `all`: requested with `--nc-groups` and `--nc-distance` |
 
@@ -4095,6 +4095,109 @@ This is the distinction that matters and the reason there are two columns:
   active site**, which is the real question. An RMSD with fitting on the ligand
   would only say how much the molecule deforms, which with a rigid ligand is ~0
   and tells you nothing.
+
+### Choosing the clustering: algorithm, parameters and atoms
+
+By default `cluster` runs what it has always run, which is also cpptraj's own
+default: **hierarchical agglomerative with average linkage**, on the ligand's
+**heavy atoms**, **without fitting**, asking for `--clusters 5` and sieving 1
+frame in 10. Nothing below changes unless you ask for it.
+
+cpptraj documents four algorithms, and the choice is part of the question:
+
+| `--cluster-algorithm` | What it does | Its own options |
+|---|---|---|
+| `hieragglo` *(default)* | Merges the two closest clusters until a stopping criterion is met. It **always returns the number you ask for**, whether or not those states exist | `--clusters` *or* `--cluster-epsilon`, `--cluster-linkage {single,average,complete}`, `--cluster-epsilonplot` |
+| `kmeans` | Moves `N` centres until the frames stop changing cluster. The cheapest one for a long trajectory | `--clusters` (mandatory), `--cluster-randompoint`, `--cluster-kseed`, `--cluster-maxit` |
+| `dbscan` | Density-based: **finds how many clusters there are** and labels the rest as **noise** (cluster `-1` in `clust_*.dat`) | `--cluster-minpoints` and `--cluster-epsilon` (both mandatory), `--cluster-kdist` |
+| `dpeaks` | Density peaks (Rodriguez & Laio): centres are points of high density far from other high-density points | `--cluster-epsilon` (mandatory), `--cluster-choosepoints`, `--cluster-distancecut`, `--cluster-densitycut`, `--cluster-noise`, `--cluster-gauss` |
+
+**A parameter of another method aborts.** cpptraj ignores a keyword its
+algorithm does not use, so `kmeans` with an `epsilon` ran happily with the
+default number of clusters and nobody was told the `epsilon` had done nothing.
+Here it stops and names the method the option belongs to.
+
+**The two density methods need a first pass to choose their parameters**, and
+that pass clusters nothing — `summary.json` records it as
+`"clustered": false` and the methods section says the plot was written and no
+clustering was done, so a K-dist run is never mistaken for a result:
+
+```bash
+# DBSCAN: the K-dist plot (writes analysis/data/clust_lig_kdist.4.dat)
+molechestra analyze -o systems/X --analyses cluster \
+    --cluster-algorithm dbscan --cluster-kdist 4
+# read epsilon off the plot where the curve flattens; minpoints = K
+molechestra analyze -o systems/X --analyses cluster \
+    --cluster-algorithm dbscan --cluster-minpoints 4 --cluster-epsilon 1.8
+
+# DPeaks: the decision graph (writes analysis/data/clust_lig_dvd.dat)
+molechestra analyze -o systems/X --analyses cluster \
+    --cluster-algorithm dpeaks --cluster-epsilon 2.0
+molechestra analyze -o systems/X --analyses cluster \
+    --cluster-algorithm dpeaks --cluster-epsilon 2.0 \
+    --cluster-choosepoints manual --cluster-distancecut 2.5 \
+    --cluster-densitycut 30
+```
+
+**The metric and the fitting.** `--cluster-metric` picks `rms` (default),
+`srmsd` (symmetry-corrected: the equivalent atoms of a phenyl or a carboxylate
+stop counting as a change), `dme` (distance matrix) or `qrmsd` (quaternion,
+faster). The symmetry correction costs a search over the equivalent atoms for
+every pair of frames, and cpptraj's own documentation of the `symmrmsd`
+action marks its `nofit` as *"not recommended"*; here it is deliberate,
+because the question about a ligand is where it sits.
+
+`--cluster-fit` decides whether the frames are fitted: `auto` (the default)
+keeps what the section above explains — the **ligand without fitting** (its
+binding mode: *where* it sits) and the **backbone with fitting** (its
+conformation). `--cluster-fit fit` on the ligand clusters by the internal
+conformation of the molecule instead, which with a rigid ligand says almost
+nothing; it warns.
+
+**Two of the metrics cannot answer "where".** `qrmsd` is always a best fit
+(cpptraj accepts its `nofit` and reports `best-fit` anyway), and `dme` only
+measures distances *inside* the mask: measured on cpptraj V7.6.2, the DME
+between a frame and that same frame translated 8 Å is 0.000. Asking for
+either of them where the clustering is measured without fitting therefore
+aborts: use `rms` or `srmsd`, or say with `--cluster-fit fit` that what you
+want is the conformational clustering. When you do, the comment of the
+script, the methods section and `summary.json` all say *conformation*, not
+*position*.
+
+**The frames that end up in no cluster.** `hieragglo` and `kmeans` put every
+frame somewhere, so the fractions of the table add up to 1. `dbscan` and
+`dpeaks` label as **noise** whatever does not reach the density they ask for
+(cluster `-1` in the `.dat`), and those frames are in no row: `SUMMARY.md`
+and the HTML report say how many there are under the table, which is also
+where the missing fraction went.
+
+**Which atoms.** The ligand is clustered on its heavy atoms (`:5&!@H=`):
+hydrogens add coordinates that mostly say how the methyls rotate. Add them
+with `--cluster-include-h`, or write the mask out with `--cluster-mask`
+(only with a single ligand in the site). For the protein,
+`--cluster-bb-mask` takes `ca` (the default, `@CA`), `backbone` (`@CA,C,N`),
+`heavy` (every heavy atom, side chains included) or a cpptraj mask. A mask
+written out goes verbatim into the cpptraj command, which is split on blanks,
+so it cannot carry spaces: write `:6&!@H=`, not `:6 & !@H=` (that one aborts;
+cpptraj would have read it as the mask `:6` plus stray keywords).
+
+**Sieving and reproducibility.** `--sieve N` clusters 1 frame in N and assigns
+the rest afterwards; without it the pairwise matrix of a production run does
+not fit in memory (`--sieve 0` clusters every frame, and
+`--cluster-pairwise-cache disk` is what lets that finish). With
+`--cluster-sieve-random` the sieved frames are taken at random, which avoids
+beating against a periodic motion: cpptraj seeds that with the **wall-clock
+time**, so molechestra passes `sieveseed 42` (the project's fixed seed; change it
+with `--cluster-sieve-seed`) and says so in the log. `--cluster-sieve-restore`
+and `--cluster-repsilon` say how a sieved frame is put back.
+
+**Diagnostics.** `--cluster-silhouette` writes the silhouette per cluster and
+per frame (a cluster entirely below the average means the clustering is poor),
+`--cluster-pop-vs-time` the population of each cluster along the trajectory
+(whether a state is visited once or all along), and `--cluster-avgout` the
+average structure of each cluster in PDB, next to the representatives.
+`--cluster-bestrep` and `--cluster-savenreps` change which frame represents a
+cluster and how many are written.
 
 ### The ligand is also measured against the **site**, not only the protein
 
@@ -4491,6 +4594,37 @@ you wanted to show.
   mode is random diffusion and not a conformational transition.
 - If the ligand RMSD **differs by more than 1 Å** between the global frame and
   the site frame, it says which of the two to read and why.
+
+It also reads what cpptraj wrote, because **cpptraj returns 0 even when an
+action fails**:
+
+- the log is read looking for `Error:`, for the warnings that mean "this file
+  came out empty" (a mask that selects nothing — including the
+  `Setup incomplete for` that every action prints, each with a different
+  reason —, a set with no data, a residue **missing atoms**: a DSSP without
+  amide hydrogens returns the whole table as zeros saying only that) and for
+  the failures cpptraj prints *without* a prefix, in the middle of its progress
+  bar (`reroute(): cusp edge mismatch`, which `molsurf` prints on the frame
+  whose surface failed);
+- the tables cpptraj says it wrote are read looking for values that cannot be
+  true. A `nan` **aborts** in any of them. A **negative** number aborts in the
+  tables of the actions whose value cannot be negative because of what they
+  compute (`rms`, `radgyr`, `atomicfluct`, `distance`, `angle`, `molsurf`,
+  `nativecontacts`, `hbond`, `secstruct`): a failed action leaves `-1.0000`
+  behind and that number would go into a published mean. The message names the
+  file, the column and the row — the row is the index in the **stripped**
+  trajectory, so with `--stride` it is not the frame of the production.
+  A dihedral, a PCA projection or a cluster number is **not** judged: there a
+  negative value is a measurement;
+- a table of one of those actions that comes out **all zeros** is a warning,
+  not an abort: it can be that there is genuinely nothing there (a ligand that
+  left the pocket) or that the masks selected the wrong atoms, which cpptraj
+  does not warn about.
+
+What this does **not** cover: whatever `runanalysis` writes (the PCA and the
+clustering tables) is not declared by cpptraj as a data file, and neither are
+the `avgout` of the hydrogen bonds nor the atom list of the binding site. They
+are not read.
 
 ---
 
@@ -5008,6 +5142,101 @@ already qualifies. Vina CPU understands them; Vina-GPU 2.1 does not have them
 in its type table and aborts while reading the ligand. molechestra detects it before
 invoking the binary and tells you (F233), instead of leaving you an
 unexplained `exit code 1`.
+
+**Ligands that are too large are stopped before the GPU, too** (F931). The
+compiled kernel fixes `MAX_NUM_OF_ATOMS 130` and `MAX_NUM_OF_LIG_TORSION 48`
+(`OpenCL/inc/kernel2.h`) and checks them with `>=`, so 129 atoms are the most
+that go through. molechestra counts the atoms and the rotatable bonds of the
+prepared PDBQT and aborts with the name of the ligand: docking it alone, the
+binary would throw after taking the GPU, and inside a screening it would be
+skipped with a line of `stderr` nobody reads.
+
+#### Massive screening: one invocation per batch (`--gpu-screen`)
+
+Docking a library of thousands of ligands one process at a time wastes most of
+the GPU time: every process takes ~11 GB of the card, rebuilds the affinity
+grids of the **receptor** and reloads the OpenCL context, and they cannot
+overlap (see the lock below). The binary itself takes a whole directory of
+ligands in one go (`--ligand_directory` / `--output_directory`, documented
+upstream), and the grids are then built **once per batch** instead of once per
+ligand.
+
+```bash
+molechestra batch --smiles-file library.smi --structure prot.cif \
+    --cofactor-resname FAD --cof-reactive N5 --center-atom N5 \
+    --dock-engine vina-gpu --gpu-screen \
+    --box 20,20,20 --dock-preset screen \
+    -o screening --to dock --continue-on-error
+```
+
+What `--gpu-screen` changes: `batch` prepares **every** substrate up to
+`recprep` (the stage that writes `receptor.pdbqt`), then docks them in grouped
+invocations, and then goes on from `dock`. The `dock` stage is still the one
+that measures convergence and writes `dock_energies.json`,
+`dock_candidates.json` and `state.json`: it just finds the poses already
+computed (and says so in the log).
+
+| Option | Default | What it does |
+|--------|---------|--------------|
+| `--gpu-screen` | off | Dock the library in groups, with one invocation of the binary per batch |
+| `--gpu-batch-size` | 200, a number **chosen, not measured** (nobody has measured the host footprint per ligand of this binary: see F930) | Ligands per invocation. The binary writes the poses only at the **end** of the invocation (upstream issue #75), so a batch that dies is a batch you lose |
+| `--gpu-mem-limit` | the machine's `MemAvailable` | Host memory budget in MiB. The peak of each invocation is measured with GNU `/usr/bin/time -v`, which reports the maximum resident size of **that invocation and of nothing else**, and the following batches are shrunk so that they fit. On a machine without GNU time there is no peak: molechestra says so and uses `--gpu-batch-size` as given |
+
+A pose that came out of a grouped invocation is reused by the `dock` stage
+**only** if you asked for `--gpu-screen` again, if you did not pass `--force`,
+and if the receptor, the box, the parameters, the binary, its compiled
+kernels, the seed, **the ligand itself** and **the composition of the batch**
+are the same ones. Re-prepare the ligand (another SMILES, another pH, another
+tautomer) and the binary runs again: the old poses are not an answer about a
+different molecule.
+
+Why the batch is bounded: the binary parses **every** ligand of the directory
+into memory before docking anything (and each parsed model carries the
+receptor), so the **host** RAM grows with the size of the batch. The GPU memory
+does not: it releases the per-ligand buffers as it goes. If you are on a
+machine with little RAM, lower `--gpu-batch-size` or set `--gpu-mem-limit`;
+where GNU time is available molechestra measures the real peak of each
+invocation and tells you, with numbers, when it shrinks the next one — and
+where it is not, it tells you that it cannot measure it, instead of giving you
+somebody else's number.
+
+**What you have to know before you use it** (F929): inside one invocation the
+ligands **share the random stream** (the binary seeds a single generator before
+the loop), so the pose of a ligand docked in a batch is not bit-identical to
+the pose of that same ligand docked alone with the same `--seed`. It is the
+same search with another draw. How big is that draw? It was measured **on one
+system and one ligand**: 1OWE (22 heavy atoms, top-1 pose), changing only the
+seed, n = 12, ±0.02 kcal/mol. **Nobody has measured it on a library**, and a
+ligand of 100 atoms and 30 torsions has far more room to land somewhere else,
+so treat that number as an order of magnitude and not as a guarantee. And
+"reproduces with the same batch composition" is not a promise either: the
+order the binary reads the directory in is the one the C++ standard leaves
+unspecified, so the same set of ligands can be consumed in another order.
+What molechestra does is **record** what it handed over — the manifest of every
+batch (`screen/seed<N>/batch<k>/manifest.json`), plus `batched` per run — so
+that a result can be attributed. That is why the flag is opt-in.
+
+**If a ligand cannot go into the batch** (over the limits of the compiled
+kernel, with a ring the engine cannot read, or too big for the shared box),
+molechestra says so for the whole library **before** running anything and
+leaves those ligands out of the grouped pass. They are not lost: the `dock`
+stage runs each of them on its own and fails there with the real reason, so
+with `--continue-on-error` the rest of the screening goes on.
+
+**What it refuses to group.** All the ligands of a batch go to the binary with
+a single `--receptor`, one centre and one box, so systems with different
+centres, different boxes, a different receptor (by md5) or more than one
+candidate box (`--pockets 2`) abort with instructions instead of being docked
+somewhere else. The usual cause of different boxes is leaving the box to be
+derived from the size of each ligand: fix it for everybody with `--box X,Y,Z`.
+It also refuses the matrix of N proteins × M substrates
+(`--proteins-file`/`--proteins-dir`): every protein is a different receptor and
+one invocation takes a single `--receptor`, so run one `batch --gpu-screen`
+per protein, or drop the flag.
+
+**A ligand the binary did not answer for is not lost**: it gets no entry, a
+WARNING names it, and the `dock` stage runs it on its own — which is where the
+real reason comes out.
 
 For such a ligand, `--dock-engine vina-cpu` (the default). The other option,
 preparing the ligand with the ring **rigid** (`mk_prepare_ligand.py
@@ -5530,9 +5759,33 @@ packmol-memgen with the counterions counted inside the concentration; run
 | `--analyze-ligand` | mandatory with more than one ligand | Which ligand of the set the analyses that measure ONE molecule are about (`contacts`, `hbonds`, `dist`, `mmgbsa`): a resname, or `each` for one series per ligand. With several ligands and no choice, `analyze` aborts instead of picking one |
 | `--mmgbsa-extra-ligand` | `receptor` | `--extra-ligand`: on which side of the dG the rest of the set goes (`receptor` / `ligand`) |
 | `--no-html` | — | Do not write `analysis/report.html` |
-| `--clusters` | `5` | How many clusters to ask for |
-| `--sieve` | `10` | Cluster with 1 of every N frames |
+| `--clusters` | `5` | How many clusters to ask for (`hieragglo`: stop when that many are left; `kmeans`: how many are built). `dbscan` and `dpeaks` find the number on their own and do **not** take it |
+| `--sieve` | `10` | Cluster with 1 of every N frames; `0` = every frame |
 | `--cluster-backbone` | — | Cluster the backbone as well |
+| `--cluster-algorithm` | `hieragglo` | `hieragglo`, `kmeans`, `dbscan` or `dpeaks` (see "Choosing the clustering") |
+| `--cluster-linkage` | `average` | `hieragglo`: `single`, `average` or `complete` |
+| `--cluster-epsilon` | — | `hieragglo`: stop at that distance instead of `--clusters`. `dbscan`/`dpeaks`: **mandatory** |
+| `--cluster-epsilonplot` | — | `hieragglo`: clusters vs epsilon, to choose where to cut |
+| `--cluster-minpoints` | mandatory for `dbscan` | Minimum number of points that form a cluster |
+| `--cluster-kdist` | — | `dbscan`: write the K-dist plot and cluster **nothing** |
+| `--cluster-randompoint` / `--cluster-kseed` / `--cluster-maxit` | — / — / cpptraj's `100` | `kmeans`: random start, its seed, iteration cap |
+| `--cluster-choosepoints` | — | `dpeaks`: `manual` or `auto`. Without it only the decision graph is written |
+| `--cluster-distancecut` / `--cluster-densitycut` | — | `dpeaks` + `choosepoints manual`: the cut-offs read off that graph |
+| `--cluster-noise` / `--cluster-gauss` | — | `dpeaks`: noise points, Gaussian density |
+| `--cluster-metric` | `rms` | `rms`, `srmsd` (symmetry-corrected), `dme` or `qrmsd` |
+| `--cluster-mass` | — | Mass-weight the RMSD |
+| `--cluster-fit` | `auto` | `auto` (ligand without fitting, backbone with it), `fit` or `nofit` |
+| `--cluster-mask` | heavy atoms of the ligand | cpptraj mask of the ligand clustering |
+| `--cluster-bb-mask` | `ca` | `ca`, `backbone`, `heavy` or a cpptraj mask |
+| `--cluster-include-h` | — | Cluster the ligand with its hydrogens |
+| `--cluster-sieve-random` | — | Take the sieved frames at random |
+| `--cluster-sieve-seed` | `42` | Seed of that random sieving (cpptraj's own is the wall-clock time) |
+| `--cluster-sieve-restore` | cpptraj's | `closestcentroid`, `sievetocentroid` or `sievetoframe` |
+| `--cluster-repsilon` | cpptraj's | Epsilon used to put the sieved frames back |
+| `--cluster-bestrep` | cpptraj's | `cumulative`, `centroid` or `cumulative_nosieve` |
+| `--cluster-savenreps` | `1` | Representatives written per cluster |
+| `--cluster-pairwise-cache` | `mem` | `mem`, `disk` or `none` |
+| `--cluster-silhouette` / `--cluster-pop-vs-time` / `--cluster-avgout` | — | Silhouette, population vs time, average structure per cluster |
 | `--pca-modes` | `3` | Principal components to project |
 | `--cpptraj` | `cpptraj.OMP` | cpptraj binary |
 

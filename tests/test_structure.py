@@ -13,12 +13,11 @@ def _subpackages():
 
 
 def test_pyproject_declares_all_subpackages():
-    """`packages` is an explicit list: a subpackage missing from it is not
-    copied in a normal installation and the subcommand that uses it crashes."""
-    txt = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
-    declared = set(re.findall(r'"(molechestra[\w.]*)"',
-                                re.search(r"packages\s*=\s*\[(.*?)\]", txt,
-                                          re.DOTALL).group(1)))
+    """A subpackage the package configuration misses is not copied in a
+    normal installation and the subcommand that uses it crashes. Since F936
+    the packages are discovered (`[tool.setuptools.packages.find]`)."""
+    from test_f936_package_discovery import _discover
+    declared = _discover(ROOT)
     missing = set(_subpackages()) - declared
     assert not missing, f"missing from pyproject.toml: {sorted(missing)}"
 
@@ -33,8 +32,8 @@ def test_code_fingerprint_includes_subpackages():
 def test_analysis_pieces_have_no_circular_imports():
     """Each module in analysis/ only uses those ABOVE it in this order (the
     map in the s12_analyze.py docstring)."""
-    order = ["legacy_keys", "constants", "topology", "config", "fingerprint", "cpptraj", "calculations",
-             "energy", "summary", "report"]
+    order = ["legacy_keys", "constants", "topology", "clustering", "config", "fingerprint", "cpptraj",
+             "calculations", "energy", "summary", "report"]
     for i, m in enumerate(order):
         tree = ast.parse((PKG / "analysis" / f"{m}.py").read_text(
             encoding="utf-8"))

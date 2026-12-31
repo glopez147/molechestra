@@ -1479,6 +1479,88 @@ def _continued_production(d: Data, P: list, es: bool, cite) -> None:
                 f"{_num(hi + total)} ns.")
 
 
+#: cpptraj algorithm -> how it is named in a methods section, and its paper.
+#: DBSCAN and DPeaks are published algorithms and the manual cites them
+#: (Amber 2025 Reference Manual, p. 853: Ester et al. for DBSCAN, Rodriguez
+#: and Laio for DPeaks); hierarchical agglomerative and K-means are classical
+#: and the manual cites nobody for them, so neither does this.
+CLUSTER_NAMES: dict[str, tuple[str, str]] = {
+    "hieragglo": ("agrupamiento jerarquico aglomerativo",
+                  "hierarchical agglomerative clustering"),
+    "kmeans": ("K-means", "K-means"),
+    "dbscan": ("DBSCAN (Ester et al.)", "DBSCAN (Ester et al.)"),
+    "dpeaks": ("picos de densidad (Rodriguez y Laio)",
+               "density peaks (Rodriguez and Laio)"),
+}
+
+#: cpptraj metric -> how it is named
+CLUSTER_METRICS: dict[str, tuple[str, str]] = {
+    "rms": ("RMSD", "RMSD"),
+    "srmsd": ("RMSD corregido por simetria", "symmetry-corrected RMSD"),
+    "dme": ("RMSD de matriz de distancias (DME)",
+            "distance-matrix RMSD (DME)"),
+    "qrmsd": ("RMSD por cuaterniones", "quaternion RMSD"),
+}
+
+#: keys of `analysis.clustering.settings` that are reported as 'key value'
+CLUSTER_REPORTED = ("clusters", "linkage", "epsilon", "minpoints", "maxit",
+                    "choosepoints", "distancecut", "densitycut", "bestrep",
+                    "savenreps", "sieveseed", "sieve_restore", "repsilon")
+
+
+def _cluster_sentence(cs: dict, es: bool) -> str:
+    """One sentence saying WHICH clustering produced the tables.
+
+    "clustering with cpptraj" is not a method: hierarchical agglomerative
+    with a fixed count and DBSCAN on the same trajectory give different
+    tables, and the parameters are part of the result."""
+    algo = CLUSTER_NAMES.get(cs.get("algorithm"), (cs.get("algorithm"),) * 2)
+    metric = CLUSTER_METRICS.get(cs.get("metric"), (cs.get("metric"),) * 2)
+    if cs.get("clustered") is False:
+        # F946: a --cluster-kdist pass writes the plot used to CHOOSE the
+        # DBSCAN parameters and clusters nothing. Reporting it as a DBSCAN
+        # would describe a result that does not exist.
+        return ("Solo se escribio el grafico K-dist (K = "
+                f"{cs.get('kdist')}) para elegir los parametros de DBSCAN: "
+                "en esa pasada no se hizo ningun clustering." if es else
+                f"Only the K-dist plot (K = {cs.get('kdist')}) was written, "
+                "to choose the DBSCAN parameters: no clustering was done in "
+                "that pass.")
+    bits = [f"{k} {cs[k]}" for k in CLUSTER_REPORTED if cs.get(k) is not None]
+    for k in ("randompoint", "noise", "gauss", "random_sieve"):
+        if cs.get(k):
+            bits.append(k)
+    fit = (cs.get("fit") or {}).get("ligand")
+    sieve = cs.get("sieve")
+    i = 0 if es else 1
+    txt = (f"El clustering se hizo con {algo[i]} sobre el {metric[i]}"
+           if es else
+           f"Clustering used {algo[i]} on the {metric[i]}")
+    if cs.get("mass_weighted"):
+        txt += " pesado por masa" if es else ", mass-weighted"
+    # F945: only a metric that honours `nofit` groups by the position. With
+    # dme or qrmsd the rotation and the translation are gone and what is left
+    # is the internal conformation, however the flags were written.
+    if fit == "nofit":
+        txt += (" sin reajuste (nofit), de modo que agrupa por la POSICION "
+                "de la molecula en el sitio" if es else
+                " without re-fitting (nofit), so it groups by the POSITION "
+                "of the molecule in the site")
+    elif fit and fit != "fit":
+        txt += (f" ({fit}), de modo que agrupa por la conformacion interna "
+                "de la molecula" if es else
+                f" ({fit}), so it groups by the internal conformation of the "
+                "molecule")
+    if bits:
+        txt += (f" ({', '.join(bits)})" if es else f" ({', '.join(bits)})")
+    if isinstance(sieve, int) and sieve > 1:
+        txt += (f", tamizando 1 de cada {sieve} cuadros y asignando el resto "
+                "despues" if es else
+                f", sieving 1 frame in {sieve} and assigning the rest "
+                "afterwards")
+    return txt + "."
+
+
 def _sec_analysis(d: Data, P: list, cite, es: bool, cited) -> None:
     """F406: what `analyze` measured: RMSD, clustering, MM/GBSA, NAC.
 
@@ -1518,6 +1600,14 @@ def _sec_analysis(d: Data, P: list, cite, es: bool, cited) -> None:
                   f"{f' {v}' if v else ''}: {listing}." if es else
                   f"Analyses were performed with CPPTRAJ"
                   f"{f' {v}' if v else ''}: {listing}.")
+
+        # F940: WHICH clustering. "clustering with cpptraj" is not a method:
+        # hierarchical agglomerative with a fixed count and DBSCAN on the
+        # same trajectory give different tables, and the parameters are part
+        # of the result.
+        cs = d.analysis.get("cluster_settings") if "cluster" in done else None
+        if cs:
+            P.append(_cluster_sentence(cs, es))
 
         nc = d.analysis.get("natcontacts") if "natcontacts" in done else None
         if nc:

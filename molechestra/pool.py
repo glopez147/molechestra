@@ -151,11 +151,12 @@ def _protein_args(a, prot: dict, dest: Path):
 
 
 def pool_cmd(ctx) -> None:
-    from .batch import _run_md, _ctx_for, read_smiles_file, validate_smiles
+    from .batch import (_ctx_for, _run_md, base_dir, read_smiles_file,
+                        validate_smiles)
     from .pipeline import persist_config, run_all
 
     a = ctx.args
-    base = Path(a.output or "systems")
+    base = base_dir(a)                 # F965: one definition of the default
     proteins = read_proteins(a)
     substrates = read_smiles_file(a.smiles_file)
     validate_smiles(substrates)

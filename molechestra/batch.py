@@ -38,12 +38,23 @@ import copy
 import logging
 from pathlib import Path
 
-from . import STAGES
+from . import STAGES, gpuscreen
 from .errors import MolechestraError, PreflightError, with_context
 from .paths import Paths
 from .state import State
 
 LOG = logging.getLogger("molechestra")
+
+#: where the systems go when `-o` is not given. ONE definition (F965): the
+#: grouped screening used to read `args.output` on its own and `-o` defaults
+#: to None, so `batch --gpu-screen` without `-o` died with a bare TypeError
+#: while `batch` itself was already using `systems/`.
+DEFAULT_OUTPUT = "systems"
+
+
+def base_dir(a) -> Path:
+    """The folder of a `batch`/`pool`: `-o`, or the default."""
+    return Path(getattr(a, "output", None) or DEFAULT_OUTPUT)
 
 
 # --------------------------------------------------------------------------- #
@@ -134,14 +145,77 @@ def validate_smiles(rows: list[tuple[str, str]]) -> None:
 # --------------------------------------------------------------------------- #
 # The batch                                                                    #
 # --------------------------------------------------------------------------- #
-def batch_cmd(ctx) -> None:
+def _run_range(a, base: Path, items, keep_going: bool, results: list, rows,
+               *, span, from_stage=None, to_stage=None) -> list:
+    """Run one PASS of the batch (`from_stage`..`to_stage`) over `items`.
+
+    `from_stage`/`to_stage` are passed on as they are, None included: with
+    `--gpu-screen` off they are the ones the user wrote, so nothing changes
+    for a plain batch (a `from_stage` that is not None makes `run_all`
+    inherit the arguments from state.json, and that must not start happening
+    on its own). `span` is the whole batch's (start, end), the one the summary
+    reports.
+
+    Returns the substrates that got through, so that the next pass only takes
+    those (F928). The bookkeeping is by NAME: a substrate that goes through
+    two passes leaves ONE line in the summary, that of the last thing that
+    happened to it."""
     from .pipeline import persist_config, run_all
 
+    def _note(name: str, status: str, dest: Path, msg: str) -> None:
+        for i, row in enumerate(results):
+            if row[0] == name:
+                results[i] = (name, status, dest, msg)
+                return
+        results.append((name, status, dest, msg))
+
+    survivors = []
+    for i, (name, smiles) in enumerate(items, 1):
+        dest = base / name
+        LOG.info("")
+        LOG.info("############ [%d/%d] %s (%s -> %s) ############",
+                 i, len(items), name, from_stage or STAGES[0],
+                 to_stage or STAGES[-1])
+        sub = _substrate_args(a, name, smiles, dest)
+        sub.from_stage, sub.to_stage = from_stage, to_stage
+        try:
+            csub = _ctx_for(sub, dest)
+            persist_config(csub)       # F377: each system keeps its copy
+            run_all(csub)
+            _note(name, "OK", dest, "")
+            survivors.append((name, smiles))
+        except MolechestraError as e:
+            _note(name, "FAILED", dest, str(e).splitlines()[0])
+            LOG.error("batch: '%s' failed: %s", name, e)
+            if not keep_going:
+                _summary(results, rows, base, span[0], span[1], a)
+                # F375: same class and exit code as the cause (§9)
+                raise with_context(
+                    e, f"[batch] stopped at '{name}': "
+                    f"{str(e).splitlines()[0]}\n  With --continue-on-error "
+                    "the batch goes on with the remaining ones.") from e
+    return survivors
+
+
+def batch_cmd(ctx) -> None:
     a = ctx.args
     if getattr(a, "proteins_file", None) or getattr(a, "proteins_dir", None):
+        # F964: `batch --proteins-file ... --gpu-screen` used to dispatch to
+        # pool BEFORE anybody looked at the flag, so the campaign that most
+        # wants the grouped pass ran one process per ligand without a word.
+        if gpuscreen.wanted(a):
+            raise PreflightError(
+                "--gpu-screen does not apply to N proteins x M substrates "
+                "(--proteins-file/--proteins-dir).\n"
+                "  A grouped invocation hands the binary a SINGLE --receptor "
+                "and here every protein is a different one, so the matrix "
+                "cannot be one batch.\n"
+                "  Options: run one `molechestra batch --gpu-screen` per "
+                "protein (each one is a screening of its own), or drop "
+                "--gpu-screen and let the matrix run one process per ligand.")
         from .pool import pool_cmd  # N proteins x M substrates
         return pool_cmd(ctx)
-    base = Path(a.output or "systems")
+    base = base_dir(a)
     rows = read_smiles_file(a.smiles_file)
     validate_smiles(rows)
 
@@ -149,6 +223,10 @@ def batch_cmd(ctx) -> None:
     end = a.to_stage or STAGES[-1]
     if STAGES.index(start) > STAGES.index(end):
         raise PreflightError(f"--from '{start}' comes after --to '{end}'.")
+    if gpuscreen.wanted(a):
+        # F963: everything about --gpu-screen that does not need the prepared
+        # systems is judged HERE, before the library costs an hour of sqm.
+        gpuscreen.check_flags(a)
 
     LOG.info("batch: %d substrate(s) from %s | stages %s -> %s | output in %s/",
              len(rows), a.smiles_file, start, end, base)
@@ -158,26 +236,43 @@ def batch_cmd(ctx) -> None:
     keep_going = bool(getattr(a, "continue_on_error", False))
     results: list[tuple[str, str, Path, str]] = []
 
-    for i, (name, smiles) in enumerate(rows, 1):
-        dest = base / name
-        LOG.info("")
-        LOG.info("############ [%d/%d] %s ############", i, len(rows), name)
-        sub = _substrate_args(a, name, smiles, dest)
-        try:
-            csub = _ctx_for(sub, dest)
-            persist_config(csub)       # F377: each system keeps its copy
-            run_all(csub)
-            results.append((name, "OK", dest, ""))
-        except MolechestraError as e:
-            results.append((name, "FAILED", dest, str(e).splitlines()[0]))
-            LOG.error("batch: '%s' failed: %s", name, e)
-            if not keep_going:
-                _summary(results, rows, base, start, end, a)
-                # F375: same class and exit code as the cause (§9)
-                raise with_context(
-                    e, f"[batch] stopped at '{name}': "
-                    f"{str(e).splitlines()[0]}\n  With --continue-on-error "
-                    "the batch goes on with the remaining ones.") from e
+    # F928: with --gpu-screen the docking of the whole library is done in
+    # GROUPED invocations of the GPU binary, which has to happen when every
+    # ligand is prepared and before any of them is docked. That splits the
+    # batch into: everything up to the stage before 'dock' (which is
+    # 'recprep', the one that writes receptor.pdbqt -- F968: this comment used
+    # to say 'ligprep'), the grouped docking, and 'dock' onwards (where the
+    # stage finds the poses already computed and keeps being the one that
+    # measures convergence and writes the records).
+    i_start, i_end, i_dock = (STAGES.index(start), STAGES.index(end),
+                              STAGES.index("dock"))
+    grouped = gpuscreen.wanted(a)
+    if grouped and not (i_start <= i_dock <= i_end):
+        raise PreflightError(
+            f"--gpu-screen was asked for but this batch goes from '{start}' "
+            f"to '{end}', and the grouped docking IS the 'dock' stage.\n"
+            "  Options: include 'dock' in --from/--to, or drop --gpu-screen.")
+
+    span = (start, end)
+    if not grouped:
+        _run_range(a, base, rows, keep_going, results, rows, span=span,
+                   from_stage=a.from_stage, to_stage=a.to_stage)
+    else:
+        prepared = rows
+        if i_start < i_dock:
+            LOG.info("")
+            LOG.info("############ preparation (%s -> %s) ############",
+                     start, STAGES[i_dock - 1])
+            prepared = _run_range(a, base, rows, keep_going, results, rows,
+                                  span=span, from_stage=a.from_stage,
+                                  to_stage=STAGES[i_dock - 1])
+        if prepared:
+            LOG.info("")
+            LOG.info("############ grouped GPU docking (F928) ############")
+            pl = gpuscreen.plan([(n, base / n) for n, _s in prepared], a)
+            gpuscreen.run(pl)
+            _run_range(a, base, prepared, keep_going, results, rows,
+                       span=span, from_stage="dock", to_stage=a.to_stage)
 
     ok = [r for r in results if r[1] == "OK"]
 

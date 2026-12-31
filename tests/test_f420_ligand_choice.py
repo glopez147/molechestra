@@ -316,8 +316,9 @@ def test_f422_each_gives_one_hbond_series_per_ligand(tmp_path, monkeypatch):
     cfg = _two(work, "--analyze-ligand", "each")
     from molechestra.analysis import calculations
     txt = _scripts(cfg, calculations._ana_hbonds, monkeypatch)
-    assert "hbond hb_lig_don donormask :6@N*,O*" in txt
-    assert "hbond hb_lig_don_ETH donormask :7@N*,O*" in txt
+    # the donors and acceptors are selected by element since F981 (`@/N,O`)
+    assert "hbond hb_lig_don donormask :6@/N,O" in txt
+    assert "hbond hb_lig_don_ETH donormask :7@/N,O" in txt
     assert "rep1_hb_lig_don_ETH.dat" in txt
     # the cofactor block is written once, not once per ligand
     assert txt.count("hbond hb_cof_don ") == 1

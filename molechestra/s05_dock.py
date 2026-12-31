@@ -111,6 +111,17 @@ def dock(ctx: Ctx) -> None:
              dockparams.PRESET_NOTES.get(dp.preset, ""))
     seeds = dockparams.run_seeds(dp)
 
+    # F960: the poses a GROUPED invocation left are an answer to THIS run only
+    # if this run asked for the grouped pass, and --force re-docks. The flag
+    # only reached `pipeline.should_skip`, so with --gpu-screen it was handing
+    # back the old file instead of running the binary again.
+    from . import gpuscreen
+    reuse_batch = gpuscreen.wanted(a) and not getattr(a, "force", False)
+    if gpuscreen.wanted(a) and getattr(a, "force", False):
+        LOG.info("dock: --force -> the poses of the grouped invocation "
+                 "(--gpu-screen) are NOT reused; the binary runs again "
+                 "(F960).")
+
     if len(cands) > 1:
         LOG.info("dock: %d candidate boxes -> all of them are docked and "
                  "compared", len(cands))
@@ -154,6 +165,9 @@ def dock(ctx: Ctx) -> None:
                 # `flex` is only passed when there IS a flexible receptor: the
                 # rigid call stays exactly the signature it always had
                 extra_kw = {} if flex_pair is None else {"flex": flex_pair}
+                if reuse_batch:
+                    # F960: opt-in, like the flag that produced the batch
+                    extra_kw["reuse_batch"] = True
                 if extras:
                     extra_kw["extra_ligands"] = [
                         str(p.extra_lig_pdbqt(rn)) for _s, rn in extras]
@@ -190,6 +204,12 @@ def dock(ctx: Ctx) -> None:
                 # the record says the engine behaved and it did not
                 "attempts": (dockengines.LAST_GPU_ATTEMPTS
                              if dockengines.engine(dp.engine).gpu else 1),
+                # F928: did these poses come from a GROUPED invocation of the
+                # GPU binary (a batch of ligands in one process)? With a
+                # random stream shared inside the batch (F929) that is part
+                # of how the result was obtained, so it goes to the record.
+                "batched": (dockengines.LAST_GPU_BATCHED
+                            if dockengines.engine(dp.engine).gpu else False),
                 "best_affinity": min(affinities),
                 "poses_file": run_pdbqt.name,
             }
@@ -355,6 +375,11 @@ def dock(ctx: Ctx) -> None:
          # F194/F291: attempts of the binary per achieved run (1 = no retry)
          "runs_attempts": [r.get("attempts", 1)
                            for r in winner.get("run_records", [])],
+         # F928: which runs came from a grouped invocation (--gpu-screen).
+         # With the random stream shared inside a batch (F929) it has to be
+         # reportable: it is not the same sample as the same ligand alone.
+         "runs_batched": [bool(r.get("batched"))
+                          for r in winner.get("run_records", [])],
          "seed_effective": winner.get("seed")}, indent=2))
 
     aff = winner["affinities"]
@@ -725,7 +750,8 @@ def _dock_one(receptor: str, ligand: str, center, box,
               dp: dockparams.DockParams, seed: int,
               out_pdbqt: Path,
               flex: tuple[str, str] | None = None,
-              extra_ligands: list[str] | None = None) -> list[float]:
+              extra_ligands: list[str] | None = None,
+              reuse_batch: bool = False) -> list[float]:
     """One complete docking in one box, with one seed.
 
     It dispatches to the chosen engine (`--dock-engine`, see dockengines.py):
@@ -748,7 +774,8 @@ def _dock_one(receptor: str, ligand: str, center, box,
                 "(the binary docks one ligand at a time).")
         return dockengines.dock_one_gpu(receptor, ligand, center, box, dp,
                                         seed, Path(out_pdbqt),
-                                        work=Path(out_pdbqt).parent)
+                                        work=Path(out_pdbqt).parent,
+                                        reuse_batch=reuse_batch)
     try:
         from vina import Vina
     except ImportError as e:

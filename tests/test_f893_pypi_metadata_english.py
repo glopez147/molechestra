@@ -76,7 +76,14 @@ def test_f893_the_file_still_parses_and_keeps_its_contents():
     assert data["project"]["dependencies"] == ["numpy"]
     assert data["project"]["scripts"]["molechestra"] == "molechestra.cli:main"
     assert data["project"]["scripts"]["mch"] == "molechestra.cli:main"
-    assert data["tool"]["setuptools"]["packages"] == ["molechestra", "molechestra.analysis"]
+    # Since F936 the packages are discovered instead of listed by hand, so
+    # what the file declares is the discovery itself: where it looks, what it
+    # takes in and what it leaves out (the git-ignored parameter cache).
+    find = data["tool"]["setuptools"]["packages"]["find"]
+    assert find["where"] == ["."]
+    assert find["include"] == ["molechestra*"]
+    assert find["namespaces"] is True
+    assert "*__pycache__" in find["exclude"]
     assert data["tool"]["ruff"]["line-length"] == 120
     assert data["tool"]["ruff"]["target-version"] == "py310"
     assert data["tool"]["ruff"]["lint"]["select"] == ["E4", "E7", "E9", "F"]

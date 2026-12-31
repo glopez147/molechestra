@@ -212,6 +212,12 @@ GPU_ENV = "MOLECHESTRA_VINA_GPU"
 #: located in the dir specified by --opencl_binary_path")
 GPU_KERNELS = ("Kernel1_Opt.bin", "Kernel2_Opt.bin")
 
+#: GNU time (Debian/Ubuntu package `time`). `-v` prints "Maximum resident set
+#: size (kbytes)" of the ONE command it ran, which is the only way of getting
+#: the peak memory of a single invocation from outside it (F961:
+#: getrusage(RUSAGE_CHILDREN) answers a different question).
+GNU_TIME = "/usr/bin/time"
+
 #: upstream default of --thread (README, Usage table: "8000 for others")
 GPU_DEFAULT_THREAD = 8000
 
@@ -245,6 +251,18 @@ GPU_SPACING = 0.375
 #: at least 8 MB of stack (README, Linux section: "At least 8M stack size is
 #: needed. To change the stack size, use `ulimit -s 8192`")
 GPU_STACK_KB = 8192
+
+#: OpenCL/inc/kernel2.h: `#define MAX_NUM_OF_ATOMS 130`. The check in the
+#: binary is `if (m.atoms.size() >= MAX_NUM_OF_ATOMS) throw ...` (F931:
+#: `lib/main_procedure_cl.cpp`), so 130 atoms ALREADY fail: the last one that
+#: goes through is 129. The upstream says the same in issue #45: "your ligand
+#: is too large with more than 300 atoms, which would cause OOM for our V100
+#: GPU... The maximum number of atoms for our V100 GPU is 130".
+GPU_MAX_ATOMS = 130
+
+#: OpenCL/inc/kernel2.h: `#define MAX_NUM_OF_LIG_TORSION 48`, checked the same
+#: way (`>=`) over `tmp.c.ligands[0].torsions.size()`.
+GPU_MAX_TORSIONS = 48
 
 # --------------------------------------------------------------------------- #
 # F194: the ONE failure of the binary that is worth retrying                   #
@@ -434,6 +452,53 @@ def glued_types(pdbqt_text: str) -> list[str]:
     return sorted(types)
 
 
+def gpu_ligand_size(pdbqt_text: str) -> tuple[int, int]:
+    """(movable atoms, torsions) of a ligand PDBQT, as the binary counts them.
+
+    The atoms are the ATOM/HETATM records (in a ligand PDBQT they are exactly
+    the movable atoms of the Vina `model`, the receptor being `grid_atoms`)
+    and the torsions are the BRANCH records (one torsion each, which is what
+    `c.ligands[0].torsions.size()` counts)."""
+    atoms = torsions = 0
+    for line in pdbqt_text.splitlines():
+        if line.startswith(("ATOM", "HETATM")):
+            atoms += 1
+        elif line.startswith("BRANCH"):
+            torsions += 1
+    return atoms, torsions
+
+
+def check_gpu_ligand_size(pdbqt_text: str, name: str) -> None:
+    """F931: abort if the ligand is over a HARD limit of the compiled kernel.
+
+    Both limits are `#define`s of `OpenCL/inc/kernel2.h` and both are checked
+    with `>=` inside the binary. What happens if they are not checked here
+    depends on the mode and in both cases it is bad: docking a single ligand
+    the binary throws and dies AFTER taking the GPU; inside a
+    `--ligand_directory` the per-ligand `try/catch` swallows it ("Skipping
+    this ligand and continuing with the next one", on stderr) and the
+    screening simply comes back with one result fewer."""
+    atoms, torsions = gpu_ligand_size(pdbqt_text)
+    if atoms >= GPU_MAX_ATOMS:
+        raise PreflightError(
+            f"the ligand {name} has {atoms} atoms and AutoDock-Vina-GPU 2.1 "
+            f"accepts fewer than {GPU_MAX_ATOMS} (MAX_NUM_OF_ATOMS of "
+            "OpenCL/inc/kernel2.h, checked with '>=' in "
+            "lib/main_procedure_cl.cpp).\n"
+            "  It is a limit of the COMPILED kernel, not of the command "
+            "line: raising it means editing kernel2.h and recompiling (and "
+            "every buffer grows with it).\n"
+            "  Options: --dock-engine vina-cpu (the default, with no such "
+            "limit), or leave this ligand out of the screening.")
+    if torsions >= GPU_MAX_TORSIONS:
+        raise PreflightError(
+            f"the ligand {name} has {torsions} rotatable bonds and "
+            f"AutoDock-Vina-GPU 2.1 accepts fewer than {GPU_MAX_TORSIONS} "
+            "(MAX_NUM_OF_LIG_TORSION of OpenCL/inc/kernel2.h).\n"
+            "  Options: --dock-engine vina-cpu (the default), or leave this "
+            "ligand out of the screening.")
+
+
 def check_gpu_ligand(ligand) -> None:
     """Abort if the ligand carries an open ring the GPU engine cannot read.
 
@@ -450,6 +515,7 @@ def check_gpu_ligand(ligand) -> None:
             "the input directory' and an exit code 1 that says nothing.\n"
             "  Run the 'ligprep' stage first, or pass --ligand-pdbqt.")
     text = ligand.read_text(encoding="utf-8", errors="replace")
+    check_gpu_ligand_size(text, ligand.name)   # F931
     types = glued_types(text)
     if not types:
         return
@@ -660,13 +726,19 @@ def gpu_argv(binary: Path, kernel_dir: Path, receptor: str, ligand: str,
     return argv
 
 
-def gpu_script(argv: list[str], kernel_dir: Path) -> str:
+def gpu_script(argv: list[str], kernel_dir: Path,
+               rss_report: Path | None = None) -> str:
     """Text of the .sh that is persisted in <work>/scripts/ (invariant of the
     project: every subprocess leaves its reproducible script).
 
     The `ulimit` and the `cd` are not decorative: without 8 MB of stack the
     binary blows up, and it runs with cwd in the directory of the kernels (it
     is what the upstream itself does in its examples).
+
+    With `rss_report` the invocation runs under GNU `time -v`, which leaves in
+    that file the peak resident size of THAT invocation (F961). It is in the
+    persisted script on purpose: the measurement is part of the command that
+    was run, so re-running the .sh by hand measures the same thing.
     """
     import shlex
 
@@ -681,13 +753,23 @@ def gpu_script(argv: list[str], kernel_dir: Path) -> str:
         else:
             pairs.append(shlex.quote(a))
     quoted = " \\\n    ".join(pairs)
+    head = shlex.quote(argv[0])
+    note = ""
+    if rss_report is not None:
+        # F961: the peak of THIS invocation and of no other process
+        note = ("# The peak memory of this invocation is measured here, and "
+                "not from\n# the parent process: getrusage(RUSAGE_CHILDREN) "
+                "is a maximum over every\n# child already waited for and it "
+                "never goes down.\n")
+        head = f"{GNU_TIME} -v -o {shlex.quote(str(rss_report))} {head}"
     return (
         "# AutoDock-Vina-GPU 2.1 (DeltaGroupNJUPT, Apache-2.0).\n"
         "# The upstream README asks for at least 8 MB of stack on Linux.\n"
+        f"{note}"
         f"ulimit -s {GPU_STACK_KB} || echo 'warning: could not raise the "
         "stack' >&2\n"
         f"cd {shlex.quote(str(kernel_dir))}\n"
-        f"{shlex.quote(argv[0])} \\\n    {quoted}\n")
+        f"{head} \\\n    {quoted}\n")
 
 
 # --------------------------------------------------------------------------- #
@@ -1031,21 +1113,85 @@ def gpu_failure_is_retryable(error_text: str) -> bool:
 #: the console: the invariant of F194 is that what happens gets written down.
 LAST_GPU_ATTEMPTS = 1
 
+#: F928: did the poses of the last `dock_one_gpu` come from a GROUPED
+#: invocation (`gpuscreen`, one process per batch of ligands) instead of from
+#: a process of this ligand's own? `s05_dock` writes it into the record: with
+#: a shared random stream (F929) it is part of how the result was obtained.
+LAST_GPU_BATCHED = False
+
+
+def run_gpu_with_retry(script: str, *, name: str, work: Path, seed: int,
+                       wrote, clear=None, on_attempt=None) -> int:
+    """Run the binary with the lock of F292 and the bounded retry of F194.
+
+    Shared by the single docking (`dock_one_gpu`) and by the grouped one of a
+    screening (`gpuscreen`): the retry policy is ONE decision of the project
+    and it is written down once. `wrote()` answers whether the invocation left
+    output (what F194 retries is a death BEFORE computing, never one that left
+    something behind), and `clear()` wipes the leftovers of the attempt that
+    fell (the binary does not warn when it could not write).
+
+    Returns the number of attempts it took. It raises the `StageError` of the
+    last attempt, unchanged: it is the caller who knows how to explain it.
+    `on_attempt(attempt)` is called BEFORE each attempt, so that a caller that
+    counts them (F194: the record has to say how many there were) also has the
+    number when the last attempt fails and nothing is returned at all.
+    """
+    from .shell import run_script
+
+    for attempt in range(1, GPU_RETRY_ATTEMPTS + 1):
+        if on_attempt is not None:
+            on_attempt(attempt)
+        if clear is not None:
+            clear()
+        try:
+            # F292: one invocation per GPU at a time, across every molechestra
+            # process of the machine (F194: of k simultaneous, one survives)
+            with gpu_device_lock():
+                run_script(script, stage="dock", work=Path(work), name=name,
+                           tag="vina-gpu")
+            return attempt
+        except StageError as e:
+            if (attempt < GPU_RETRY_ATTEMPTS and not wrote()
+                    and gpu_failure_is_retryable(str(e))):
+                # F194: the driver killed the binary before the search; the
+                # seed is fixed, so the retry is the SAME run, not another
+                # sample. It is said out loud, never swallowed.
+                LOG.warning(
+                    "dock: AutoDock-Vina-GPU 2.1 died with %s without writing "
+                    "anything (F194: cause still unknown). Attempt %d of %d; "
+                    "waiting %.0f s and running the SAME command again (seed "
+                    "%d is fixed, so the result does not change).",
+                    GPU_RETRY_ERRORS[0], attempt, GPU_RETRY_ATTEMPTS,
+                    GPU_RETRY_PAUSE, int(seed))
+                time.sleep(GPU_RETRY_PAUSE)
+                continue
+            raise
+    raise AssertionError("unreachable")      # pragma: no cover
+
 
 def dock_one_gpu(receptor: str, ligand: str, center, box, dp, seed: int,
-                 out_pdbqt: Path, work: Path) -> list[float]:
+                 out_pdbqt: Path, work: Path,
+                 reuse_batch: bool = False) -> list[float]:
     """A complete docking with AutoDock-Vina-GPU 2.1.
 
     It returns the affinities, just like the CPU route, so that `s05_dock` does
     not have to know which one ran.
-    """
-    from .shell import run_script
 
-    global LAST_GPU_ATTEMPTS
+    `reuse_batch` says whether the poses a GROUPED invocation (`--gpu-screen`,
+    F928) may have left are acceptable as THIS run's answer. It is False by
+    default and `s05_dock` only turns it on when the run asked for
+    `--gpu-screen` and did not ask for `--force` (F960): the lookup used to be
+    unconditional, so it reached GPU runs that never asked for the grouped
+    pass, and `--force` -- which only acts in `pipeline.should_skip` -- got
+    the old file back instead of re-docking.
+    """
+    global LAST_GPU_ATTEMPTS, LAST_GPU_BATCHED
     # F291: reset BEFORE the checks. If one of them fails, the binary was not
     # invoked (0 attempts); without this the counter kept the previous run's
     # value and s05_dock wrote it into this run's record.
     LAST_GPU_ATTEMPTS = 0
+    LAST_GPU_BATCHED = False
 
     binary = Path(dp.gpu_bin) if dp.gpu_bin else find_gpu_binary()
     kernel_dir = gpu_kernel_dir(binary)
@@ -1053,85 +1199,112 @@ def dock_one_gpu(receptor: str, ligand: str, center, box, dp, seed: int,
     check_gpu_ligand(ligand)       # F233: a macrocycle the engine cannot read
 
     out_pdbqt = Path(out_pdbqt)
+
+    # F928: a screening may have docked this ligand already, inside a GROUPED
+    # invocation (one process for a whole batch). The entry is only taken if
+    # this run ASKED for the grouped pass (F960) and if the receptor, the
+    # centre, the box, every parameter, the binary, the compiled kernels, the
+    # seed, the LIGAND and the composition of the batch are the ones this run
+    # is asking about: a leftover file never passes for a result.
+    entry = None
+    if reuse_batch:
+        from . import gpuscreen
+        entry = gpuscreen.lookup(
+            out_pdbqt, seed,
+            gpuscreen.batch_key(receptor, center, box, dp, binary), ligand)
+    if entry is not None:
+        LAST_GPU_ATTEMPTS, LAST_GPU_BATCHED = 1, True
+        LOG.info(
+            "dock: %s comes from a grouped invocation of %d ligand(s) "
+            "(F928: --ligand_directory). Script: %s | manifest: %s. The "
+            "random stream is shared inside a batch (F929), so the pose is "
+            "not bit-identical to the one of this ligand docked alone with "
+            "the same seed.", out_pdbqt.name, entry.get("batch_size", 0),
+            entry.get("script", "?"), entry.get("manifest", "?"))
+        return _affinities_of(out_pdbqt)
+
     argv = gpu_argv(binary, kernel_dir, receptor, ligand, center, box, dp,
                     seed, out_pdbqt)
     name = f"dock_gpu_{out_pdbqt.stem}"
     script = gpu_script(argv, kernel_dir)
 
-    for attempt in range(1, GPU_RETRY_ATTEMPTS + 1):
-        LAST_GPU_ATTEMPTS = attempt
+    def _wrote() -> bool:
+        return out_pdbqt.exists() and out_pdbqt.stat().st_size > 0
+
+    def _clear() -> None:
         if out_pdbqt.exists():
             # the binary does not warn if it could not write: an old pdbqt
             # would be read as if it were the new one (the same gotcha as
             # parmed/ante-MMPBSA). It is cleared before EVERY attempt.
             out_pdbqt.unlink()
-        try:
-            # F292: one invocation per GPU at a time, across every molechestra
-            # process of the machine (F194: of k simultaneous, one survives)
-            with gpu_device_lock():
-                run_script(script, stage="dock", work=Path(work), name=name,
-                           tag="vina-gpu")
-            break
-        except StageError as e:
-            wrote = out_pdbqt.exists() and out_pdbqt.stat().st_size > 0
-            if (attempt < GPU_RETRY_ATTEMPTS and not wrote
-                    and gpu_failure_is_retryable(str(e))):
-                # F194: the driver killed the binary before the search; the
-                # seed is fixed, so the retry is the SAME run, not another
-                # sample. It is said out loud, never swallowed.
-                LOG.warning(
-                    "dock: AutoDock-Vina-GPU 2.1 died with %s without writing "
-                    "%s (F194: cause still unknown). Attempt %d of %d; waiting "
-                    "%.0f s and running the SAME command again (seed %d is "
-                    "fixed, so the result does not change).",
-                    GPU_RETRY_ERRORS[0], out_pdbqt.name, attempt,
-                    GPU_RETRY_ATTEMPTS, GPU_RETRY_PAUSE, int(seed))
-                time.sleep(GPU_RETRY_PAUSE)
-                continue
-            extra = ""
-            if gpu_failure_is_retryable(str(e)):
-                extra = (
-                    f"\n  This is F194: the binary died with "
-                    f"{GPU_RETRY_ERRORS[0]} before computing anything, and it "
-                    f"kept doing it in the {GPU_RETRY_ATTEMPTS} attempts "
-                    "molechestra makes.\n"
-                    "  Measured trigger (F194, on a GPU station with an RTX "
-                    "5080, 2026-11-23): two invocations of the binary that "
-                    "START AT THE SAME TIME on the same GPU do not coexist; "
-                    "of k simultaneous ones exactly one survives. Run ONE "
-                    "GPU docking at a time per GPU.\n"
-                    "  That is a SUFFICIENT trigger, not the whole story: the "
-                    "error also showed up in sequential runs on another "
-                    "machine. Ruled out: host RAM, the stack, --gpu-thread and "
-                    "molechestra itself. The mechanism is still unknown.\n"
-                    "  Meanwhile: --dock-engine vina-cpu (the default), or run "
-                    "the persisted script by hand once the GPU is free.")
-            elif GPU_NO_PLATFORM_ERROR in str(e):
-                extra = gpu_no_platform_hint()
-            raise StageError(
-                f"{e}\n"
-                f"  Centre={[round(float(c), 3) for c in center]} "
-                f"box={list(box)}.\n"
-                "  Typical causes with the GPU engine: the box passes the "
-                "limit of the binary (SMALL_BOX = 30 A per axis),\n"
-                "  the OpenCL kernels are not where --opencl_binary_path says, "
-                "there is not enough stack (ulimit -s 8192),\n"
-                "  or the boost library is not in LD_LIBRARY_PATH."
-                f"{extra}\n"
-                f"  The exact script was left in "
-                f"{Path(work) / 'scripts' / (name + '.sh')}"
-            ) from e
+
+    def _note(attempt: int) -> None:
+        # F194/F291: the counter has to hold the attempts REALLY made, also
+        # when the last one fails. `run_gpu_with_retry` raises then and its
+        # return value is never assigned, so the number is taken attempt by
+        # attempt and not from the return.
+        global LAST_GPU_ATTEMPTS
+        LAST_GPU_ATTEMPTS = attempt
+
+    LAST_GPU_ATTEMPTS = 1
+    try:
+        run_gpu_with_retry(
+            script, name=name, work=Path(work), seed=seed,
+            wrote=_wrote, clear=_clear, on_attempt=_note)
+    except StageError as e:
+        extra = ""
+        if gpu_failure_is_retryable(str(e)):
+            extra = (
+                f"\n  This is F194: the binary died with "
+                f"{GPU_RETRY_ERRORS[0]} before computing anything, and it "
+                f"kept doing it in the {GPU_RETRY_ATTEMPTS} attempts "
+                "molechestra makes.\n"
+                "  Measured trigger (F194, on a GPU station with an RTX "
+                "5080, 2026-11-23): two invocations of the binary that "
+                "START AT THE SAME TIME on the same GPU do not coexist; of "
+                "k simultaneous ones exactly one survives. Run ONE GPU "
+                "docking at a time per GPU.\n"
+                "  That is a SUFFICIENT trigger, not the whole story: the "
+                "error also showed up in sequential runs on another "
+                "machine. Ruled out: host RAM, the stack, --gpu-thread and "
+                "molechestra itself. The mechanism is still unknown.\n"
+                "  Meanwhile: --dock-engine vina-cpu (the default), or run "
+                "the persisted script by hand once the GPU is free.")
+        elif GPU_NO_PLATFORM_ERROR in str(e):
+            extra = gpu_no_platform_hint()
+        raise StageError(
+            f"{e}\n"
+            f"  Centre={[round(float(c), 3) for c in center]} "
+            f"box={list(box)}.\n"
+            "  Typical causes with the GPU engine: the box passes the "
+            "limit of the binary (SMALL_BOX = 30 A per axis),\n"
+            "  the OpenCL kernels are not where --opencl_binary_path says, "
+            "there is not enough stack (ulimit -s 8192),\n"
+            "  or the boost library is not in LD_LIBRARY_PATH."
+            f"{extra}\n"
+            f"  The exact script was left in "
+            f"{Path(work) / 'scripts' / (name + '.sh')}"
+        ) from e
 
     if not out_pdbqt.exists() or out_pdbqt.stat().st_size == 0:
         raise StageError(
             f"[dock] AutoDock-Vina-GPU 2.1 finished successfully but did not "
             f"write {out_pdbqt.name}.")
-    text = out_pdbqt.read_text(encoding="utf-8", errors="replace")
+    return _affinities_of(out_pdbqt)
+
+
+def _affinities_of(out_pdbqt: Path) -> list[float]:
+    """Affinities of a pdbqt the GPU engine wrote, with the F193 warning.
+
+    It is shared by the single docking and by the one that comes from a
+    grouped invocation (F928): where the poses came from must not change how
+    they are read."""
+    text = Path(out_pdbqt).read_text(encoding="utf-8", errors="replace")
     affinities = parse_affinities(text)
     if not affinities:
         raise StageError(
-            f"[dock] {out_pdbqt.name} has no 'REMARK VINA RESULT' line at all: "
-            "the binary produced no poses in this box.")
+            f"[dock] {Path(out_pdbqt).name} has no 'REMARK VINA RESULT' line "
+            "at all: the binary produced no poses in this box.")
     dec = affinity_decimals(text)
     if dec <= 1:
         LOG.warning(

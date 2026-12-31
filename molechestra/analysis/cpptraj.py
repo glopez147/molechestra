@@ -47,7 +47,7 @@ def _cpptraj(cfg: AnaCfg, name: str, script: str, *, tag: str | None = None):
              f'{cfg.cpptraj} -i {_q(in_path)} 2>&1 | tee {_q(log_path)}\n')
     run_script(shell, stage="analyze", work=cfg.work,
                name=f"analyze_{name}", amber=True, tag=tag or name)
-    _check_cpptraj_log(log_path, name)
+    _check_cpptraj_log(log_path, name, cfg.work)
     return log_path
 
 
@@ -55,12 +55,87 @@ def _q(p) -> str:
     return "'" + str(p).replace("'", "'\\''") + "'"
 
 
-def _check_cpptraj_log(log: Path, name: str) -> None:
+#: Warnings that mean "this file ended up empty, or it is not what was asked
+#: for" and that otherwise go unnoticed. `is missing atoms` is F980: cpptraj
+#: says it ONCE per residue and carries on, and `secstruct` (DSSP) without the
+#: amide hydrogens then returns every H-bond-based assignment as zero
+#: (measured on tz2.ortho with AmberTools 26: Extended 1.0000 with hydrogens,
+#: 0.0000 without them, rc=0).
+#: `Setup incomplete for` is the ONLY line every action prints when its mask
+#: selects nothing: each one words the cause differently and only some say
+#: "selects no atoms" (measured with cpptraj V7.6.2: `distance` -> "One or
+#: both masks have no atoms", `rms` -> "No atoms in mask", `radgyr` ->
+#: "Mask contains 0 atoms", `nativecontacts` -> "Nothing selected for",
+#: `atomicfluct` -> "No atoms selected for mask", `hbond` -> "DonorMask has no
+#: atoms"; all of them then print `Warning: Setup incomplete for [<action>]:
+#: Skipping`). Without it an empty mask went through unnoticed in `hbonds`,
+#: `contacts`, `natcontacts` and the site check (scientific review of F980).
+EMPTY_OUTPUT_WARNINGS = ("selects no atoms", "contains no data",
+                         "has no sets containing data",
+                         "Coordinates out of bounds", "is missing atoms",
+                         "Setup incomplete for")
+
+#: Failures cpptraj prints WITHOUT an `Error:`/`Warning:` prefix, in the middle
+#: of the progress bar (F980). `reroute(): cusp edge mismatch` is the one
+#: `molsurf` prints on the frame where its surface fails; that frame comes out
+#: as -1.0000 in the .dat and the return code stays 0 (measured on tz2.ortho,
+#: frame 3 of 10).
+BARE_FAILURE_MESSAGES = ("reroute(): cusp edge mismatch",)
+
+#: cpptraj actions whose value CANNOT be negative, because of WHAT THEY
+#: COMPUTE, and whose tables are therefore the ones where a negative number is
+#: the mark of a failed action. The decision is the ACTION's, never the shape
+#: of the data: a rule of "negative in a minority of the column" aborts an
+#: ordinary analysis of dihedrals (measured on tz2.ortho, `multidihedral chip`
+#: gives the TRP 11 dihedral living at 180 degrees and crossing to the other
+#: side in 3 of the 10 frames) and at the same time lets the real failure
+#: through when it hits more than half the frames, which is the opposite of
+#: what is wanted (scientific review of F980).
+#:
+#: An action that is NOT here is not judged: its negatives say nothing and its
+#: zeros say nothing. That is the safe side -a new analysis does not abort a
+#: run on its own- and it is why the ones that ARE here have to be added by
+#: hand, with what they compute:
+#:   rms/rmsd, atomicfluct (RMSF)  root mean square -> >= 0
+#:   radgyr                        a radius -> >= 0
+#:   distance                      a distance -> >= 0
+#:   angle                         cpptraj reports it in [0, 180]
+#:   molsurf, surf                 an area -> >= 0
+#:   nativecontacts, hbond         counts and fractions -> >= 0
+#:   secstruct                     fraction of frames -> [0, 1] (its per-frame
+#:                                 table is a CLASS number, 0-7, also >= 0;
+#:                                 and a DSSP of all zeros is exactly the
+#:                                 failure of F980, so the warning is wanted)
+#:   watershell                    counts of waters -> >= 0
+#: `dihedral`, `cluster` (the cluster number is a LABEL: it starts at 0 and
+#: cpptraj writes -1 for a frame that belongs to no cluster, measured with
+#: `dbscan minpoints 5 epsilon 0.3`) and the PCA projections are deliberately
+#: out.
+NONNEGATIVE_ACTIONS = frozenset({
+    "rms", "rmsd", "atomicfluct", "rmsf", "radgyr", "distance", "angle",
+    "molsurf", "surf", "nativecontacts", "hbond", "secstruct", "watershell",
+})
+
+#: A .dat bigger than this is not read looking for sentinels: it would be the
+#: data of a whole trajectory and the check is not worth the memory. 64 MB is
+#: ~2 million frames of three columns.
+MAX_DAT_BYTES = 64 * 1024 * 1024
+
+
+def _check_cpptraj_log(log: Path, name: str, work: Path | None = None) -> None:
     """cpptraj returns 0 even when an action fails: the log has to be read.
 
     Without this, a badly set mask (e.g. a reactive atom that does not exist)
     leaves an empty .dat and the analysis 'finishes fine' with results that are
-    not there."""
+    not there.
+
+    Reading the log is not enough either (F980): there are failures that write
+    a WRONG NUMBER instead of leaving the file empty, and that say so without
+    a prefix the log check could key on, or do not say so at all. With `work`
+    -the directory cpptraj ran in- the tables it declares having written are
+    read as well, looking for impossible values. Without it that part is
+    skipped, because the names of the DATAFILES section are resolved against
+    that directory and guessing it would read the wrong files."""
     if not log.exists():
         return
     txt = log.read_text(encoding="utf-8", errors="replace")
@@ -73,17 +148,219 @@ def _check_cpptraj_log(log: Path, name: str) -> None:
             + f"\n  Full log: {log}\n"
               "  Typical cause: a mask selects nothing (wrong atom name or "
               "resname).")
-    # Warnings that mean "this file ended up empty" and that otherwise go
-    # unnoticed: a mask that selects nothing, or a set with no data.
-    suspicious = ("selects no atoms", "contains no data",
-                  "has no sets containing data", "Coordinates out of bounds")
     warnings = [l.strip() for l in txt.splitlines()
-                if "Warning:" in l and any(s in l for s in suspicious)]
+                if "Warning:" in l and any(s in l
+                                           for s in EMPTY_OUTPUT_WARNINGS)]
     for w in warnings[:10]:
         LOG.warning("analyze[%s]: %s", name, w)
     if warnings:
         LOG.warning("analyze[%s]: %d warning(s) of empty output. Check %s",
                     name, len(warnings), log)
+    for b in _bare_failures(txt):
+        LOG.warning("analyze[%s]: cpptraj reported a failure WITHOUT an "
+                    "Error:/Warning: prefix: '%s'. The frame it happened on "
+                    "comes out with a sentinel value (-1.0) in the .dat. "
+                    "Check %s", name, b, log)
+    if work is not None:
+        _check_output_data(txt, Path(work), name, log)
+
+
+def _bare_failures(txt: str) -> list[str]:
+    """The failure messages of BARE_FAILURE_MESSAGES that the log carries.
+
+    They are printed in the middle of the progress bar (' 0% 11% reroute():
+    cusp edge mismatch'), so the line is not read: the message is looked for
+    inside it."""
+    return [m for m in BARE_FAILURE_MESSAGES if m in txt]
+
+
+# --------------------------------------------------------------------------- #
+# Checking the numbers cpptraj wrote (F980)                                    #
+# --------------------------------------------------------------------------- #
+def _datafiles(txt: str) -> list[str]:
+    """The tables cpptraj says it wrote, from its own DATAFILES section.
+
+    It is the only list that does not have to be kept in step with the .in by
+    hand. Only the 'Standard Data File' ones are taken: a Gnuplot matrix, a
+    .nmd of modes or a repout .pdb are not columns of numbers.
+
+        DATAFILES (3 total):
+          ms_all.dat (Standard Data File):  ms_all
+          ss.gnu (Gnuplot File):  SER:1 TRP:2 ...
+
+    A script with more than one `run` (the two passes of the RMSF) prints one
+    section per run, and all of them are read.
+
+    LIMIT (measured): what `runanalysis` writes -the PCA, the clustering- is
+    NOT in any DATAFILES section, so those tables go unchecked. The cheap part
+    of the analysis is covered; the one that is not is where the signed
+    quantities live anyway.
+    """
+    out, inside = [], False
+    for line in txt.splitlines():
+        if line.startswith("DATAFILES"):
+            inside = True
+            continue
+        if not inside:
+            continue
+        if not line.startswith("  "):
+            inside = False             # end of the section; there may be more
+            continue
+        m = re.match(r"\s+(\S.*?) \(([^)]*)\)", line)
+        if m and m.group(2) == "Standard Data File" and m.group(1) not in out:
+            out.append(m.group(1))
+    return out
+
+
+def _resolve_datafile(rel: str, work: Path,
+                      log: Path) -> tuple[Path | None, str | None]:
+    """Where the table cpptraj named in DATAFILES is, and WHICH ACTION wrote it.
+
+    cpptraj reports in that section the BASE NAME of the file, not the path it
+    was given (measured on a real run: the .in says
+    `out analysis/data/rep1_rmsd_bb.dat` and the log says `rep1_rmsd_bb.dat`),
+    so the .in of the step -which sits next to the log, with the same name- is
+    read: it gives both the path that was asked for and the action that wrote
+    it, which is the first word of its line. Without the .in the path is only
+    looked for next to the work dir and the action is unknown, which leaves
+    the file unjudged."""
+    direct = work / rel
+    path = direct if direct.is_file() else None
+    base = Path(rel).name
+    try:
+        script = log.with_suffix(".in").read_text(encoding="utf-8",
+                                                  errors="replace")
+    except OSError:
+        return path, None
+    # cpptraj continues a line with a trailing backslash (the `cluster` of
+    # _ana_cluster is written that way)
+    for line in script.replace("\\\n", " ").splitlines():
+        line = line.strip()
+        if not line or line.startswith("#"):
+            continue
+        tokens = line.split()
+        hit = next((t for t in tokens if Path(t).name == base), None)
+        if hit is None:
+            continue
+        if path is None and (work / hit).is_file():
+            path = work / hit
+        return path, tokens[0].lower()
+    return path, None
+
+
+def _columns(text: str) -> tuple[list[str], list[list[tuple[int, str]]]]:
+    """(names, columns) of a cpptraj table, with the row index of each value.
+
+    The first column is the X of the set (#Frame, #Residue...) and is not a
+    measurement: it is used as the label of the row and left out. Values that
+    are not numbers (the names of the `mask` action, for instance) stay as
+    they are and the caller ignores them."""
+    names: list[str] = []
+    cols: list[list[tuple[int, str]]] = []
+    for line in text.splitlines():
+        if not line.strip():
+            continue
+        if line.lstrip().startswith("#"):
+            if not names:
+                names = line.lstrip().lstrip("#").split()
+            continue
+        parts = line.split()
+        if len(parts) < 2:
+            continue
+        try:
+            row = int(float(parts[0]))
+        except ValueError:
+            row = len(cols[0]) + 1 if cols else 1
+        for j, tok in enumerate(parts[1:]):
+            while len(cols) <= j:
+                cols.append([])
+            cols[j].append((row, tok))
+    return names, cols
+
+
+def _check_output_data(txt: str, work: Path, name: str, log: Path) -> None:
+    """Reads the tables of the step looking for values that cannot be true.
+
+    What is looked for:
+      * `nan`/`inf`, in any table: a number that is not a number never goes
+        into a mean.
+      * a NEGATIVE value in a table written by an action of NONNEGATIVE_ACTIONS:
+        that is what a failed action leaves behind (molsurf writes -1.0000 on
+        the frame where its surface fails and returns 0, F980). What decides
+        is the action, not the shape of the data.
+      * a table of such an action that comes out ALL ZEROS: either the masks
+        did not select what was meant or there is genuinely nothing there. It
+        only warns, and says both readings: a ligand that left the pocket
+        gives exactly this, and so does a DSSP column with no alpha helix.
+
+    A table of an action that is NOT in the registry is only checked for
+    `nan`/`inf`: its negatives and its zeros say nothing (a dihedral, a PCA
+    projection, a cluster NUMBER).
+    """
+    for rel in _datafiles(txt):
+        path, action = _resolve_datafile(rel, work, log)
+        if path is None:
+            continue
+        try:
+            if path.stat().st_size > MAX_DAT_BYTES:
+                continue
+            names, cols = _columns(path.read_text(encoding="utf-8",
+                                                  errors="replace"))
+        except OSError:
+            continue
+        magnitude = action in NONNEGATIVE_ACTIONS
+        zeros, numbers = True, 0
+        for j, col in enumerate(cols):
+            label = names[j + 1] if len(names) > j + 1 else f"column {j + 2}"
+            vals = []
+            for row, tok in col:
+                try:
+                    v = float(tok)
+                except ValueError:
+                    continue
+                if v != v or v in (float("inf"), float("-inf")):
+                    _impossible(name, rel, label, row, tok, log,
+                                "a number that is not a number")
+                vals.append((row, v, tok))
+            numbers += len(vals)
+            if any(v != 0.0 for _r, v, _t in vals):
+                zeros = False
+            if not magnitude:
+                continue
+            bad = [(r, t) for r, v, t in vals if v < 0.0]
+            if bad:
+                r, tok = bad[0]
+                _impossible(name, rel, label, r, tok, log,
+                            f"'{action}' computes a magnitude that cannot be "
+                            "negative")
+        if magnitude and numbers and zeros:
+            LOG.warning(
+                "analyze[%s]: %s came out ALL ZEROS (%d values). Either there "
+                "is genuinely nothing there (a ligand that left the pocket "
+                "gives exactly this) or the masks did not select what you "
+                "meant: cpptraj only warns when a mask selects NOTHING, and "
+                "one that selects the WRONG atoms says nothing. Check %s",
+                name, rel, numbers, log)
+
+
+def _impossible(name: str, rel: str, label: str, row: int, tok: str,
+                log: Path, why: str) -> None:
+    raise StageError(
+        f"[analyze] cpptraj wrote an impossible value in step '{name}':\n"
+        f"  {rel}, column '{label}', row {row} = {tok} ({why}).\n"
+        "  cpptraj returns 0 even when an action fails on ONE frame and "
+        "leaves a sentinel in its place\n"
+        "  (measured with molsurf: 'reroute(): cusp edge mismatch' in the log "
+        "and -1.0000 in the .dat),\n"
+        "  and that value would go into the published mean.\n"
+        f"  Full log: {log}\n"
+        "  The row is the index in the STRIPPED trajectory: with --stride or "
+        "--start-frame it is not\n"
+        "  the frame number of the production (frame = start + "
+        "(row-1)*stride).\n"
+        "  Look at that frame and at the action; if the quantity really can "
+        "be negative, the action\n"
+        "  does not belong in NONNEGATIVE_ACTIONS of analysis/cpptraj.py.")
 
 
 # --------------------------------------------------------------------------- #

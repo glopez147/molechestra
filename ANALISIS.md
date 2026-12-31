@@ -21739,3 +21739,790 @@ freshly extracted file records `100644`.
 two exec bits in the public repository (a mode-only change in its diff).
 Tests: `test_f927_the_initial_export_keeps_the_exec_bit`, `test_f927_the_exec_bit_comes_from_the_private_commit`
 (both fail without the fix, checked by reverting it).
+
+### F928 (2026-12-30). Screening of thousands of ligands with the GPU engine spent ONE process per ligand, when the binary takes a whole directory [VERIF] — **P1**: fixed (`--gpu-screen`)
+**What was happening.** `molechestra batch --smiles-file library.smi --dock-engine vina-gpu` docked each substrate in
+its own invocation of `AutoDock-Vina-GPU-2-1`. Each of those processes takes ~11 450 MiB of the GPU (F194, point 4:
+measured on the GPU station, RTX 5080, `nvidia-smi` every 100 ms, and it does NOT depend on `--thread`), so they
+cannot overlap (of k simultaneous ones exactly one survives, F194) and molechestra serialises them with a file lock
+(F292). Each one also rebuilds the affinity grids of the receptor ("Analyzing the binding site" + kernel1) and
+reloads the OpenCL context, which is work per RECEPTOR, not per ligand. For a library of thousands of ligands
+against one receptor and one box, all of that was paid N times.
+**What the upstream documents.** Vina-GPU-2.1 README, "Usage" table, verbatim: `|--ligand_directory| this path
+specifies the directory of all the input ligands(in .pdbqt format) | no default` and `|--output_directory| this path
+specifies the directory of the output ligands | no default`. `main/main.cpp` prints "Using virtual sreening mode"
+[sic] when `--ligand_directory` is given without `--ligand` and refuses both together ("Can not define ligand and
+ligand_directory at the same time"). A maintainer says the same in upstream issue #74: "you can do virtual screening
+via indicating a ligand directory (which contains multiple ligands)". There is no `--batch` option and there is no
+documentation of its memory behaviour.
+**Read in the source** (`AutoDock-Vina-GPU-2.1`, the copy compiled on the GPU station, upstream commit `180272b8`),
+because none of this is documented: the receptor-side buffers and the grids are created ONCE before the ligand loop
+and reused; the per-ligand device buffers (`ric_gpus`, `m_gpus`, `random_maps_gpus`, `result_coords_gpus`,
+`result_gpus`) are created and released (`clReleaseMemObject`) INSIDE the loop, so the GPU memory of the process does
+not grow with the number of ligands; `cache c(..., atom_type::XS)` and `needed` cover every XS atom type, so the
+grids are not biased by whichever ligand is first; the only use of `ms[0]` is `szv_grid ig(ms[0], ...)`, built from
+`grid_atoms`, i.e. the RECEPTOR, which is the same for everybody **as long as a single `--receptor` is passed**.
+**What was done.** `molechestra/gpuscreen.py` and the opt-in flag `--gpu-screen` (plus `--gpu-batch-size` and
+`--gpu-mem-limit`). `batch` now runs in three passes: everything up to **`recprep`** for every substrate, then ONE
+invocation of the binary per batch of ligands (`--ligand_directory`), then `dock` onwards. The grouped pass writes
+the poses at the exact paths `s05_dock` is going to ask for plus an index (`dock_gpu_batch.json`), and
+`dockengines.dock_one_gpu` takes them only if the receptor, centre, box, parameters, binary, kernels, seed, **the
+ligand and the composition of the batch** are the ones it is being asked about, **and only when the run asked for
+`--gpu-screen` and not for `--force`** (F960); anything else and it invokes the binary as before, so a leftover file
+never passes for a result.
+> **Correction (review of 2026-12-30, F968).** This entry, PROJECT §5.29.1, MANUAL and the error message of
+> `gpuscreen.plan` said the first pass went "up to `ligprep`". **The code never did**: it uses
+> `STAGES[STAGES.index("dock") - 1]`, which is `recprep` — and it has to be, because the grouped pass reads
+> `receptor.pdbqt`, which `recprep` is the one that writes. The code was right and the five texts were wrong; the
+> message now derives the name from `STAGES` (`gpuscreen.PREP_LAST`) so it cannot drift again.
+**Nothing of `s05_dock` is re-implemented**: convergence, `dock_energies.json`, `dock_candidates.json` and
+`state.json` keep being written there, and the record now carries `batched` per run and `runs_batched`.
+The retry of F194 also became ONE function shared by the single docking and the grouped one
+(`dockengines.run_gpu_with_retry`): it calls `on_attempt(attempt)` before each attempt, so `LAST_GPU_ATTEMPTS` still
+holds the attempts REALLY made when the last one fails (the helper raises there and returns nothing, so the return
+value cannot be the source). That is the invariant `test_f194_if_it_never_recovers_the_stage_still_fails` checks, and
+it is what keeps a GPU retry in the RECORD (`runs_attempts`, F291) and not only in the console.
+**What it does NOT do.** It does not group systems that are not one screening: different centre, different box,
+different receptor (by md5) or more than one candidate box abort with instructions, because a grouped invocation
+gives the binary a single receptor, centre and box. A ligand the binary did not answer for gets no index entry: it is
+reported as a WARNING naming F928 and the `dock` stage runs it on its own, which is where the real reason surfaces.
+**[HIPO] until measured on a GPU:** the speed-up. Nothing was measured on a real GPU here (the lab machines are
+running production MD): the measurement plan is in PROJECT §5.29.
+Tests: `tests/test_gpu_screen_f928.py` with a fake binary, as in F194 (`test_f928_one_invocation_serves_every_ligand`,
+`test_f928_the_batch_size_bounds_the_invocations`, `test_f928_a_ligand_the_binary_skipped_is_reported_not_lost`,
+`test_f928_the_stage_reuses_the_batch_and_does_not_invoke_the_binary`, `test_f928_another_seed_does_not_take_the_batch_poses`,
+`test_f928_another_box_does_not_take_the_batch_poses`, `test_f928_a_pose_file_without_an_index_is_not_taken`,
+`test_f928_different_centres_abort_instead_of_docking_elsewhere`, `test_f928_a_different_receptor_aborts`,
+`test_f928_several_candidate_boxes_abort`, `test_f928_the_cpu_engine_has_no_grouped_invocation`,
+`test_f928_the_grouped_argv_uses_the_two_directories`, `test_f928_the_directories_go_without_a_trailing_separator`).
+
+### F929 (2026-12-30). Inside ONE invocation of the GPU binary the ligands SHARE the random stream: a batched pose is not the pose of that ligand docked alone [VERIF, read in the source] — 📋 DECLARED (P1), it is how the external engine works
+**What happens.** `lib/main_procedure_cl.cpp` builds one generator for the whole invocation,
+`rng generator(static_cast<rng::result_type>(seed));`, BEFORE the ligand loop, and every ligand consumes it in turn:
+`random_int` / `random_fl` / `random_inside_sphere` for its random maps (`MAX_NUM_OF_RANDOM_MAP` = 20000 of each) and
+`tmp.c.randomize(corner1, corner2, generator)` once per `--thread` lane. So the draws a ligand gets depend on how
+many ligands came before it in the same invocation: **the pose of a ligand docked inside a batch is not bit-identical
+to the pose of the same ligand docked alone with the same `--seed`**.
+**Why it is not a protocol change.** It is the same search with another draw of the same distribution. The size of
+that spread **was measured on one system and one ligand**: changing only the seed on 1OWE (22 heavy atoms, top-1
+pose), n = 12, gives -8.605 ± 0.020 kcal/mol (range 0.072) and RMSD between poses 0.165 ± 0.092 Å, 66/66 pairs < 2 Å.
+It is the ordinary stochasticity of the docking, which is exactly what the convergence measurement of `--dock-runs`
+is there for.
+> **Correction of the citation (review of 2026-12-30, F968).** The first version of this entry cited those numbers
+> as "(F194, 2026-11-19)". **F194 does not contain them**: it measures GPU memory and the collisions of simultaneous
+> invocations, all of it with a fixed seed, and it has no RMSD between poses. The `-8.605 ± 0.020` is in **F193**
+> ("Measurement", the 19/11 session), and the RMSD pairs come from the campaign file
+> `<lab-server>:~/vina_gpu_20261119/resultados/analisis_completo.txt`, first block
+> (`AutoDock-Vina-GPU-2.1 / auto`). The three-decimal numbers are from the binary patched as F193 describes.
+**Two caveats this entry has to carry, because the whole argument rests on them.**
+1. That dispersion is **n = 1 system and 1 ligand**. Carrying it over to a library whose ligands go up to 129 atoms
+   and 47 torsions (the hard limits of the kernel, F931) is an **extrapolation**, not a measurement: a bigger search
+   space has more room to end up somewhere else. Until measurement 4 of PROJECT §5.29.1 is run on a GPU, the size of
+   the batch effect on a real library is **unknown**.
+2. "Reproducible only with the same batch composition" reads as if the same composition DID reproduce. **It does
+   not**: the order the binary consumes the directory in is the one `directory_iterator` gives, which the standard
+   does not specify, so the same set of ligands can be read in another order and the stream each one gets changes
+   with it. Not even with the same composition can bit-for-bit reproduction be claimed.
+**What CANNOT be claimed.** That a batched screening reproduces, ligand by ligand, a screening done one process at a
+time; and, by point 2, that it reproduces itself bit for bit. What molechestra can do is RECORD the composition it
+handed over, which is what makes a result attributable, and that is what it does.
+**What molechestra does.** It says so (the flag is opt-in and its `--help` says it; the stage logs it when it takes a
+batched pose), it writes the manifest of every batch (position → ligand, md5) next to the results, it keys the index
+on receptor/centre/box/parameters/binary/kernels **plus the md5 of the ligand and a digest of the composition of the
+batch** (F960: without those two the composition this entry calls part of the identity was in no check at all), and
+the per-run record carries `batched`. Docking was already declared non-portable between machines (F237).
+Tests: `test_f928_the_manifest_records_what_was_handed_over`,
+`test_f960_another_batch_composition_invalidates_the_entry`.
+
+### F930 (2026-12-30). With the GPU engine the HOST memory grows with the number of ligands of the directory, and the poses are only written at the end [VERIF, read in the source] — **P1**: bounded batch + measured budget
+**What happens.** `main/main.cpp` walks the whole `--ligand_directory` and does `ms.push_back(parse_bundle(rigid,
+flex, ligand))` for EVERY ligand before docking anything, and `parse_bundle` appends the receptor to each model;
+`main_procedure` then builds one `non_cache` and one `output_container` per ligand. The host memory therefore grows
+linearly with the number of ligands handed over in one invocation. On the GPU side it is the opposite: the per-ligand
+buffers are released inside the loop (F928), so the VRAM does not grow with N. Upstream issue #49 reports
+`Err-6:CL_OUT_OF_HOST_MEMORY` and the reporter concludes "this error may be caused by insufficient running memory.
+When my RAM is only 251Gi: Err-6... When my RAM is 503Gi: make success" (with LARGE_BOX; no answer from the
+maintainers). Besides, the poses are written at the very END of `main_procedure`: upstream issue #75 asks for
+incremental output ("results only appear to be written to the disk at the very end of the execution") and is open and
+unanswered, so an invocation that dies loses everything it had docked.
+**What was done.** molechestra never hands over the whole library: `--gpu-batch-size` (default
+`gpuscreen.BATCH_SIZE_DEFAULT`, a **chosen** number, not a measured one) bounds the invocation, and
+`--gpu-mem-limit MiB` is the host budget; without it, the budget is the `MemAvailable` the kernel reports in
+/proc/meminfo, READ, not estimated. Each invocation is run under GNU `time -v`, which writes the peak resident size
+**of that invocation and of nothing else** into `<batch>/peak_rss.txt`, and, if peak/n says the next batch would not
+fit in the budget, the batch is shrunk and a WARNING says with which numbers. peak/n over-attributes the fixed cost
+of the process to each ligand on purpose: it errs towards a smaller batch. Where /proc does not exist (Windows) it
+says that it cannot adapt and uses the size as given; where GNU time is not there, there is no peak at all and it
+says so (F961).
+> **Correction (review of 2026-12-30, F961; it was blocking).** The first version measured with
+> `resource.getrusage(RUSAGE_CHILDREN).ru_maxrss`, and called the result the MEASURED peak of the invocation. It is
+> not: `ru_maxrss` of RUSAGE_CHILDREN is the maximum over EVERY child the process has already waited for, and it
+> never goes down. In `batch --gpu-screen` the preparation pass runs antechamber, sqm, **Psi4** (RESP is the
+> default), tleap and obabel as children of the same process, so the number the WARNING attributed to the GPU binary
+> could be Psi4's — and `_resize` then shrank the batch monotonically down to 1 on a peak that was frozen by somebody
+> else's child. See F961 for the fix and the demonstration.
+**Precedent.** The same shape as what Uni-Dock does inside its own process: `--max_gpu_memory` and a batch grown
+while the predicted peak fits in min(host RAM × 0.95, free VRAM × 0.95) (`unidock/src/main/main.cpp`, and its FAQ:
+"Uni-Dock estimates the number of ligands put into GPU memory in one pass based on the available GPU memory size. If
+it fails, please use --max_gpu_memory"). For Vina-GPU 2.1 the community does it from outside, splitting the library
+into directories (upstream issue #26, and the PyVina wrapper).
+**[HIPO] until measured on a GPU:** the MiB of host RAM per ligand. Nobody has measured it here and it is not
+published, so no number is written down: the default batch size is declared as chosen and the real limit comes from
+the runtime measurement. Measurement plan in PROJECT §5.29.
+Tests: `test_f930_a_measured_peak_over_the_budget_shrinks_the_batch`, `test_f930_the_batch_never_grows_above_what_was_asked_for`,
+`test_f930_without_a_measurement_the_size_does_not_change`, `test_f930_memavailable_is_read_not_estimated`.
+
+### F931 (2026-12-30). A ligand over the hard limits of the compiled kernel was found out by the GPU, and inside a batch it was swallowed [REPRO by reading the source] — **P2**: fixed (checked before the GPU)
+**What was happening.** `OpenCL/inc/kernel2.h` fixes `MAX_NUM_OF_ATOMS 130` and `MAX_NUM_OF_LIG_TORSION 48`, and
+`lib/main_procedure_cl.cpp` checks both with `>=` (so 130 atoms already fail: the last one that goes through is 129).
+molechestra did not look: docking a single ligand, the binary threw AFTER taking the GPU; inside a
+`--ligand_directory`, the per-ligand `try/catch` of the upstream swallows it ("Skipping this ligand and continuing
+with the next one", on stderr) and the screening came back with one result fewer. The upstream says the same in issue
+#45: "your ligand is too large with more than 300 atoms, which would cause OOM for our V100 GPU with 32 GB ram. The
+maximum number of atoms for our V100 GPU is 130".
+**Fix.** `dockengines.gpu_ligand_size` counts the ATOM/HETATM records (the movable atoms of the Vina model: the
+receptor travels as `grid_atoms`) and the BRANCH records (one torsion each), and `check_gpu_ligand_size` aborts with
+the name of the ligand, the number, the macro and the way out (`--dock-engine vina-cpu`, which has no such limit)
+before anything touches the GPU. It runs inside `check_gpu_ligand`, so it protects the single docking as well.
+**Where it runs (corrected in F962, review of 2026-12-30):** for a screening it runs in `gpuscreen.plan`, over the
+WHOLE library and before any invocation, and the ligands that do not pass are EXCLUDED and named. In the first
+version it ran inside the staging loop of each batch, which turned one oversized ligand into the end of the campaign
+— after the N ligands had already been prepared, RESP included.
+Tests: `test_f931_a_ligand_over_max_num_of_atoms_aborts_before_the_gpu`, `test_f931_the_check_is_the_one_of_the_binary_greater_or_equal`,
+`test_f931_too_many_torsions_abort`, `test_f931_atoms_and_torsions_are_counted_as_the_binary_counts_them`.
+
+### F936 (2026-12-30). The data folders of the package were importable packages missing from `packages`, and setuptools announced it may stop shipping them [VERIF] — **P2**: fixed
+**What was there.** `pyproject.toml` listed `packages = ["molechestra", "molechestra.analysis"]` and shipped
+`templates/` and `cofactors/` through `package-data` globs keyed on `molechestra`. For Python every folder whose name
+is an identifier is an importable (namespace) package, so `python -m build` with setuptools 84.2.1 (what
+`setuptools>=77` resolved to on 2026-12-30), run on a `git archive` of `8971dcc`, printed eight
+`WARNING Package '...' is absent from the `packages` configuration`: `molechestra.cofactors`,
+`.cofactors.published`, `.published.ligands`, `.published.metal`, `.published.metal.zaff`,
+`.published.metal.zaff.original`, `.published.residues` and `molechestra.templates`, each with the
+"Package would be ignored" notice. The wheel still carried every data file (487 entries, 366 under
+`cofactors/published/`), on a behaviour setuptools says it will drop: the day it does, a `pip install` from PyPI is
+left without the published parameters and the MD templates. The same build from a work tree that holds the local
+parameter cache (F913) printed sixteen warnings (the cache folders too), although no cache file entered the wheel.
+**Fix.** Namespace discovery, the layout the setuptools guide recommends for data subdirectories
+(https://setuptools.pypa.io/en/latest/userguide/datafiles.html, "Subdirectory for Data Files"):
+`[tool.setuptools.packages.find]` with `include = ["molechestra*"]` (keeps `tests/` and `tools/` out),
+`exclude` for the five git-ignored cache folders under `cofactors/` and for `__pycache__`, and the same
+`package-data` globs as before. Evidence (same `git archive` + `python -m build`, setuptools 84.2.1): zero
+"absent" warnings and zero `WARNING` lines (was eight); the wheel lists 487 entries and the sdist 711, both
+**identical name by name** to the lists before the change (`diff` empty); from a work tree with fake cache files in
+the five folders, zero warnings (was sixteen) and no cache file in either distribution. The wheel installed in a
+clean venv runs `molechestra --version` and reads its 366 published files from the installed package.
+CI installs `setuptools>=77` (and `tomli` on 3.10) so the build test runs there instead of skipping.
+Tests: `test_f936_every_data_folder_is_a_discovered_package`,
+`test_f936_discovery_stays_inside_the_package_and_skips_the_cache`,
+`test_f936_wheel_ships_the_data_without_warnings` (builds a wheel with the installed setuptools, no network; skips
+below `setuptools>=77`). The three fail on the old `pyproject.toml` (checked by restoring it; the build test reports
+the eight package names). `tests/test_structure.py::test_pyproject_declares_all_subpackages` read the old list with
+a regex and now uses the same discovery.
+
+### F940 (2026-12-30). The clustering was one hard-wired cpptraj line: the algorithm, the metric and the atoms could not be chosen [VERIF] — **P1**: fixed
+**What was there.** `analysis/calculations.py::_ana_cluster` built the `cluster` command as a literal
+f-string, `cluster <name> crdset CRD <mask> rms nofit hieragglo clusters {cfg.clusters} averagelinkage sieve
+{cfg.sieve}`, for the ligand, and the same without `nofit` for the backbone. The only flags were `--clusters`,
+`--sieve` and `--cluster-backbone`. cpptraj V7.6.2 (the binary AmberTools 26 ships) documents **four** algorithms
+with their own parameters, **four** distance metrics, a sieving block, a best-representative block, a pairwise
+cache and six text outputs: none of that was reachable, and the choice between hierarchical agglomerative (which
+always returns the number of clusters you ask for) and a density method (which finds how many there are and calls
+the rest noise) is the scientific question, not an implementation detail.
+**Fix.** `molechestra/analysis/clustering.py`: ONE table, `OPTIONS`, with for each option its console flag, its
+cpptraj keyword and which algorithms accept it; `ClusterCfg` with the resolved values; `build(args)` validates
+against the table and `command(...)` renders the whole cpptraj line. `calculations._ana_cluster` only decides WHAT
+is clustered and WHERE the files go. `AnaCfg.cluster` is the authority and `__post_init__` keeps the old
+`clusters`/`sieve` fields in step with it, so there is still one value for each (half the test suite builds an
+`AnaCfg` with them). Implemented, with the keyword of each from the source below: `hieragglo` (`epsilon`,
+`clusters`, `linkage|averagelinkage|complete`, `epsilonplot`), `kmeans` (`clusters`, `randompoint`, `kseed`,
+`maxit`), `dbscan` (`minpoints`, `epsilon`, `kdist`, `kfile`), `dpeaks` (`epsilon`, `noise`, `dvdfile`,
+`choosepoints`, `distancecut`, `densitycut`, `runavg`, `deltafile`, `gauss`); metrics `rms`/`srmsd`/`dme`/`qrmsd`
+with `mass`/`nofit`; `sieve` with `sieveseed`/`random`/`sievetoframe`/`sievetocentroid`/`closestcentroid`/
+`repsilon`; `bestrep`/`savenreps`; `pairwisecache`; `sil`/`cpopvtime`/`avgout`.
+**Sources** (`clustering.SOURCES`, read as data by `test_f940_the_table_cites_the_cpptraj_manual` and not from the
+text of the .py, per F925): `cpptraj help cluster` of **CPPTRAJ V7.6.2**, run on the project's conda env, which is
+the authority on the exact spelling (the manual PDF breaks the underscores of `includesieved_cdist` and
+`cumulative_nosieve`); **Amber 2025 Reference Manual §37.12.5 `cluster`, pp. 852-860** (algorithms p. 853, metrics
+p. 855, sieving and best representative p. 856, K-dist hints and DPeaks p. 858); and `Amber-MD/cpptraj
+doc/cpptraj.lyx`, whose `cluster` syntax block is **identical** in tag `v7.00.0` (which precedes the shipped
+V7.6.2) and in master V7.17.3 — that is what let `qrmsd`, `epsilonplot`, `savenreps`, `metricstats` and the rest
+be used without guessing whether the installed version has them.
+**Left out on purpose, and why.** `nocluster`: it is in the master manual but **not** in `help cluster` of V7.6.2,
+so it is not confirmed on the binary that runs. `readinfo`/`cnvtset`/`useframesincache`: they restart a clustering
+from a previous one, and `analyze` rebuilds its COORDS set every run. `data <dset>`/`euclid`/`manhattan`/`wgt`:
+clustering on data sets instead of coordinates. `pairdist`/`loadpairdist`/`savepairdist`/`pwrecalc`: reusing the
+pairwise matrix between runs (only `pairwisecache`, which decides whether the run fits in memory, is exposed).
+`clusterout`/`singlerepout` (a whole trajectory per cluster), `summarysplit`/`splitframe`, `assignrefs`,
+`drawgraph`: no reader in `analyze` today.
+**The run has to say which clustering it ran.** `clustering.settings()` goes into `summary.json` as
+`cluster_settings` (same reason as the `natcontacts` block right next to it in `report._summarize`: without the
+algorithm, the metric and the parameters the table of populations cannot be reproduced or cited), and
+`methods._cluster_sentence` turns it into one sentence of the methods section in both languages — "binding-mode
+clustering" was the same text for `hieragglo clusters 5` and for DBSCAN, which are not the same method. DBSCAN and
+DPeaks are named with their authors because the cpptraj manual cites them (Ester et al.; Rodriguez and Laio,
+Amber25 p. 853); hierarchical agglomerative and K-means are classical and the manual cites nobody, so neither does
+this.
+**The window follows.** `gui.RULES` greys out every parameter that belongs to another algorithm (and `--clusters`
+itself under dbscan/dpeaks, `--cluster-bb-mask` without `--cluster-backbone`, `--cluster-kseed` without
+`--cluster-randompoint`, `--cluster-sieve-seed` without `--cluster-sieve-random`, `--cluster-repsilon` without a
+restore method that reads it, the two DPeaks cut-offs without `choosepoints manual`), which is the rule
+`test_f387_every_option_whose_help_names_another_one_was_looked_at` enforces. `--cluster-mask` is listed as free
+there: its "only with one ligand in the site" is a condition of the SYSTEM, and the window has no prmtop to ask.
+**The defaults do not change** (CLAUDE.md). Measured, not assumed: the whole `05_cluster.in` of a default run
+(ligand + `--cluster-backbone`) was rendered with the new code and with the f-string of `26dc478` copied verbatim,
+on the same `AnaCfg`, and the two strings compare **equal** (`difflib` empty). Tests:
+`test_f940_the_default_command_is_the_one_that_always_ran`,
+`test_f940_hieragglo_is_the_declared_default`, `test_f940_kmeans_emits_its_own_parameters`,
+`test_f940_dbscan_emits_minpoints_and_epsilon`, `test_f940_dpeaks_emits_epsilon_and_the_decision_graph`,
+`test_f940_dpeaks_manual_cutoffs`, `test_f940_hieragglo_linkages`,
+`test_f940_hieragglo_can_stop_on_epsilon_instead_of_a_count`,
+`test_f940_epsilonplot_is_written_where_the_data_live`, `test_f940_kdist_only_writes_the_plot`,
+`test_f940_kdist_with_the_parameters_it_is_meant_to_choose_aborts`,
+`test_f940_the_settings_of_the_run_are_recorded`,
+`test_f940_the_default_settings_say_hieragglo_and_averagelinkage`,
+`test_f940_methods_says_which_clustering_was_used`,
+`test_f940_methods_names_every_algorithm_in_both_languages`,
+`test_f940_every_console_flag_is_in_the_table`, `test_f940_every_option_of_the_table_names_a_real_algorithm`,
+`test_f940_the_table_cites_the_cpptraj_manual`. `tests/test_structure.py::test_analysis_pieces_have_no_circular_imports`
+and the module map in the `s12_analyze.py` docstring place `clustering` between `topology` and `config`: it
+imports nothing of the package but `errors`.
+
+### F941 (2026-12-30). cpptraj ignores a keyword its algorithm does not use, so a parameter of another method did nothing and said nothing [VERIF] — **P1**: fixed
+**What was there.** Once F940 made the algorithm choosable, the obvious failure mode is `--cluster-algorithm
+kmeans --cluster-epsilon 2.0`: cpptraj's `cluster` parses the keywords it knows and leaves the rest, so that run
+would cluster with the DEFAULT number of clusters and the epsilon would be silent. The same for `--clusters` with
+`dbscan` (which finds the number on its own) or `--cluster-linkage` with anything but `hieragglo`. It is the
+"nothing silent" invariant of PROJECT.md §2 applied to a parser that is not ours.
+**Fix.** `clustering._check_belongs` walks `OPTIONS` and aborts when an option that was GIVEN names algorithms
+that do not include the chosen one; the message names the flag, what it does, the methods it belongs to and the
+list of the ones this method does take. `_check_required` aborts when cpptraj makes a parameter mandatory and it
+is missing (`minpoints` + `epsilon` for dbscan, `epsilon` for dpeaks), and points at the pass that produces the
+plot to choose them from (`--cluster-kdist K` for dbscan; dpeaks without `--cluster-choosepoints`). `hieragglo`
+with BOTH stopping criteria (`--clusters` and `--cluster-epsilon`) aborts too: cpptraj does not document which
+wins, and molechestra does not guess. `--clusters` keeps its default of 5 and is only an error when it was typed.
+Four more keywords that cpptraj would have read and ignored: `kseed` without `randompoint` (its syntax is
+`kmeans clusters <n> [randompoint [kseed <seed>]]`), `distancecut`/`densitycut` without `choosepoints manual`
+("If `choosepoints manual`, points with ... will be chosen"), `repsilon` without `sievetoframe`/`sievetocentroid`
+(it is "the epsilon to use for" those two, and the default for hieragglo/kmeans is `closestcentroid`), and
+`kdist` together with the `minpoints`/`epsilon` it exists to CHOOSE (that pass takes "the metric and the sieve,
+but nothing else"). All four abort.
+Tests: `test_f941_epsilon_with_kmeans_aborts_naming_the_methods`,
+`test_f941_clusters_with_dbscan_aborts_naming_the_methods`, `test_f941_linkage_only_with_hieragglo`,
+`test_f941_kseed_without_randompoint_aborts`, `test_f941_dpeaks_cutoffs_need_choosepoints_manual`,
+`test_f941_kmeans_needs_a_cluster_count`, `test_f941_dbscan_without_its_parameters_aborts`,
+`test_f941_dpeaks_without_epsilon_aborts`, `test_f941_hieragglo_refuses_the_two_stopping_criteria_at_once`,
+`test_f941_an_unknown_algorithm_aborts_listing_them`.
+
+### F942 (2026-12-30). `mass` and `nofit` are not defined for every metric, and `qrmsd` would have turned the binding-mode clustering into a conformational one without a word [VERIF] — **P1**: fixed
+**What was there.** cpptraj gives `[mass] [nofit]` to `rms` and `srmsd`, only `[mass]` to `qrmsd` (it is a
+BEST-FIT quaternion RMSD) and neither to `dme` (a distance-matrix RMSD, already invariant to rotation and
+translation) — `help cluster` of V7.6.2, Amber25 p. 855. Emitting `nofit` next to `dme` or `qrmsd` would either be
+dropped by the parser or, worse, accepted and ignored: the LIGAND clustering is `nofit` on purpose (that is what
+groups by WHERE the molecule sits in the pocket instead of by its internal conformation, `_ana_cluster`), so a
+`qrmsd` run would have answered a different question under the same file names.
+**Fix.** `METRICS_WITH_NOFIT` / `METRICS_WITH_MASS` and `ClusterCfg.nofit(target=...)`: `mass` and `nofit` are
+emitted only for the metrics that document them; `--cluster-mass` with `dme` aborts; `--cluster-metric qrmsd`
+aborts when any clustering of the run is measured without fitting, and says to use `rms`/`srmsd` or to ask for the
+conformational clustering explicitly with `--cluster-fit fit`. `--cluster-fit` is three-valued: `auto` (the
+historic behaviour — ligand without fitting, backbone with it), `fit` and `nofit`; `fit` on a ligand warns that
+the question changed. Tests: `test_f942_srmsd_and_mass`, `test_f942_dme_does_not_emit_nofit`,
+`test_f942_mass_with_dme_aborts`, `test_f942_qrmsd_without_an_explicit_fit_aborts`,
+`test_f942_qrmsd_with_an_explicit_fit_is_accepted`, `test_f942_fit_on_the_ligand_is_a_change_of_question`,
+`test_f942_nofit_can_be_asked_for_the_backbone_too`.
+
+### F943 (2026-12-30). Which atoms were clustered was hard-wired: heavy atoms of the ligand and `@CA` of the protein, with no way to change either [VERIF] — **P2**: fixed
+**What was there.** `:<res>&!@H=` for the ligand and `{mask_protein}@CA` for the backbone, written into the
+f-string. Both are good defaults (the hydrogens of the ligand mostly say how the methyls rotate; `@CA` is the
+usual backbone clustering) but neither could be changed: a run that wanted the side chains of the site, or the
+whole backbone, or the ligand with its hydrogens, had to edit the generated `.in` by hand.
+**Fix.** `clustering.ligand_mask` / `clustering.backbone_mask`. `--cluster-include-h` switches the ligand to its
+full mask; `--cluster-mask` writes it out (and aborts with more than one ligand in the site: one mask cannot name
+two molecules, and the second series would be a copy of the first under another name). `--cluster-bb-mask` takes
+`ca` (the default, `@CA`), `backbone` (`@CA,C,N`), `heavy` (`&!@H=`, side chains included) — all three resolved
+against the protein mask — or a cpptraj mask used verbatim; given without `--cluster-backbone` it aborts, because
+it would silently do nothing. Tests: `test_f943_the_ligand_is_heavy_atoms_by_default`,
+`test_f943_hydrogens_can_be_included`, `test_f943_an_explicit_ligand_mask_is_used_verbatim`,
+`test_f943_an_explicit_ligand_mask_with_two_ligands_aborts`, `test_f943_the_backbone_mask_has_shortcuts`,
+`test_f943_the_backbone_mask_can_be_written_out`,
+`test_f943_a_backbone_mask_without_the_backbone_clustering_aborts`.
+
+### F944 (2026-12-30). Random sieving seeds itself with the wall-clock time, and `--sieve 0` was swallowed by an `or` [REPRO] — **P1**: fixed
+**What was there.** Two things, both about the sieve. (1) cpptraj's `random` sieving takes the WALL-CLOCK TIME as
+its seed when `sieveseed` is not given (Amber25 p. 856): two runs of the same analysis would give different
+clusters, which PROJECT.md §2 ("Reproducible: fixed seeds (ETKDG 42, Vina 42)") does not allow. (2)
+`config._build_cfg` resolved the sieve as `int(getattr(a, "sieve", None) or 10)`, so `--sieve 0` — cluster EVERY
+frame, the deliberate choice for a short trajectory — came out as 10 and the run silently sieved. Measured on the
+parsed command line (`analyze -o x --sieve 0`): `args.sieve = 0`, and the old expression
+`int(getattr(a, "sieve", None) or 10)` (`analysis/config.py:431` of `26dc478`) returns **10**; the new
+`clustering.build(a).sieve` returns **0**.
+**Fix.** `clustering._sieve` distinguishes "not given" from 0 (and rejects a negative); `_sieve_block` emits
+nothing when the sieve is 0 and `announce` warns that the pairwise matrix grows as N^2 and points at
+`--cluster-pairwise-cache disk`. `--cluster-sieve-random` without `--cluster-sieve-seed` gets
+`SIEVE_SEED = 42` and says so in the log; `--cluster-sieve-seed` without `--cluster-sieve-random` aborts (there is
+no randomness to seed), and so do `--cluster-sieve-restore`/`--cluster-repsilon` with `--sieve 0`. Also reachable
+now: `bestrep`/`savenreps`, `pairwisecache` and the three diagnostics (`sil`, `cpopvtime`, `avgout`), which is
+what lets somebody judge whether the clustering is any good instead of trusting the number of clusters they
+asked for. Tests: `test_f944_random_sieving_gets_a_fixed_seed`, `test_f944_the_sieve_seed_can_be_given`,
+`test_f944_a_seed_without_random_sieving_aborts`, `test_f944_how_sieved_frames_are_restored`,
+`test_f944_repsilon_needs_a_restore_method_that_uses_it`,
+`test_f944_best_representative_and_how_many`, `test_f944_the_pairwise_cache_can_go_to_disk`,
+`test_f944_sieving_can_be_switched_off`, `test_f944_diagnostics_are_written_next_to_the_data`.
+
+## F945 [VERIF] P0 — `--cluster-metric dme` kept the "binding modes" story while measuring the conformation
+
+Found by the scientific review of the F940 change (2026-12-30), BEFORE it was merged.
+
+F942 already aborted `qrmsd` where the clustering is measured without fitting, with the right
+argument: a metric that does not honour `nofit` cannot answer WHERE the molecule sits. `dme` was
+left out of that guard, and it is the same case. Measured on the binary (CPPTRAJ V7.6.2, three
+frames, the third one being the first translated 8 A):
+
+```
+rms nofit -> cluster 0 (2 frames) / cluster 1 (1 frame), AvgCDist = 7.950
+dme       -> cluster 0 (2 frames) / cluster 1 (1 frame), AvgCDist = 0.000
+```
+
+DME only measures distances INSIDE the mask, so the 8 A displacement is invisible to it. With
+`--cluster-metric dme` the run emitted the comment `# binding modes of the ligand LIG (nofit: what
+matters is the position in the site)`, wrote `fit: nofit` into `summary.json` and printed in the
+methods section "so it groups by the POSITION of the molecule in the site". That text is publishable
+and it was false.
+
+The same review measured the other half of F942 and made it stronger: cpptraj does NOT drop a
+`nofit` given to `qrmsd`, it accepts it and reports `Metric: Quaternion RMSD (mask ':1') best-fit`,
+with no warning. Silently answering another question is exactly what the guard is for.
+
+Fix, in two halves, because either one alone still leaves a lie in place:
+- the guard of `check_against_system` now covers every metric OUTSIDE `METRICS_WITH_NOFIT`
+  (`dme` and `qrmsd`), naming why each of them cannot measure a position;
+- `ClusterCfg.measures_position()` and `ClusterCfg.fit_description()` report what cpptraj DID and
+  not what was asked for, and the comment of the script, `summary.json` and `methods` are written
+  from them. With `--cluster-fit fit` the three of them say "conformation".
+
+Tests: `test_f945_dme_on_the_ligand_needs_an_explicit_fit`,
+`test_f945_dme_is_fine_for_the_backbone_on_its_own`,
+`test_f945_the_script_does_not_promise_a_position_it_cannot_measure`,
+`test_f945_the_settings_report_the_effective_fit`,
+`test_f945_methods_does_not_claim_a_position_with_dme`.
+
+## F946 [VERIF] P1 — a `--cluster-kdist` pass clusters nothing, and the record said a DBSCAN had run
+
+Same review. The K-dist pass exists to CHOOSE `minpoints` and `epsilon`: it writes the plot and no
+`out`/`summary`/`info`/`repout` (that is what `clustering.command()` does, and it is correct). But
+`report._summarize` recorded `cluster_settings` whenever `"cluster" in done`, and `methods` wrote
+"DBSCAN (Ester et al.) ... sieving 1 frame in 10 and assigning the rest afterwards" — a description
+of something that never happened, next to empty tables.
+
+`settings()` now carries `"clustered": False` for that pass and `_cluster_sentence` says the K-dist
+plot was written and no clustering was done. Test: `test_f946_a_kdist_run_says_it_clustered_nothing`.
+
+## F947 [REPRO] P1 — the noise of dbscan/dpeaks was missing from the report, and the fractions stopped adding up to 1
+
+Same review, measured on V7.6.2 with 8 frames (5 together, 3 scattered, `minpoints 3 epsilon 1.0`):
+
+```
+clust_lig_summary.dat : #Cluster Frames Frac ... -> 0  5  0.625
+clust_lig.dat         : frames 6,7,8 -> -1
+clust_lig_info.dat    : #NOISE_FRAMES: 6 7 8     #Number_of_noise_frames: 3
+```
+
+`summary._summarise_clusters` only reads the `_summary.dat`, so `SUMMARY.md` and the HTML report
+printed fractions adding up to 0.625 under the heading "Clusters of the ligand (binding modes)"
+without one word about the remaining 37.5 %. With `hieragglo` and `kmeans` every frame lands in a
+cluster, so a reader of those tables has learnt that they are a partition. The two new algorithms
+break that silently.
+
+`summary._cluster_noise()` reads `#Number_of_noise_frames:` from the info file, `report._summarize`
+stores it under `clusters_noise`, and `report._noise_note()` writes the line under both tables (the
+main one and the one of each extra ligand). Tests: `test_f947_the_noise_frames_are_read`,
+`test_f947_the_report_says_the_table_is_not_the_whole_trajectory`.
+
+## F948 [REPRO] P1 — a free mask went verbatim into cpptraj, blanks and all
+
+Same review. `--cluster-mask` and `--cluster-bb-mask` are pasted into the `cluster` command, which
+cpptraj parses by blanks. Measured outputs of the code:
+
+```
+--cluster-mask ':6 & !@H='  ->  cluster CLIG crdset CRD :6 & !@H= rms nofit hieragglo ...
+--cluster-bb-mask '   '     ->  cluster CBB  crdset CRD  rms hieragglo clusters 5 ...
+```
+
+In the first one the mask is `:6` and the loose `!@H=` means every heavy atom of the SYSTEM
+(`cpptraj.lyx`: "`:*&!@H=` All non-hydrogen atoms (equivalent to `!@H=`)"). In the second the
+`cluster` command has NO mask, and without one cpptraj clusters everything (measured on V7.6.2:
+`Metric: RMSD (all atoms)`, `Mask [*]`): the "backbone clustering" would be the whole system,
+written under the names `clust_bb*`. Both abort now, in `_check_mask_shape`. Tests:
+`test_f948_a_mask_with_spaces_aborts`, `test_f948_an_empty_backbone_mask_aborts`.
+
+## F949 [REPRO] P2 — three leftovers of the same kind: a negative distance, a mask nobody reads, a type that changes
+
+Same review, all three silent.
+
+- The integers went through `_positive` and the floats through nothing: `--cluster-epsilon -1.5`
+  was emitted as `hieragglo epsilon -1.5`, and since an epsilon suppresses the default
+  `clusters N`, the stopping criterion is met at the first step with nothing left to catch it.
+  `_float` now takes `positive=`/`what=` and covers `--cluster-epsilon`, `--cluster-repsilon`,
+  `--cluster-distancecut` and `--cluster-densitycut`.
+- `--cluster-mask` with `--no-ligand` was accepted and read by nobody (the mirror case, a
+  `--cluster-bb-mask` without `--cluster-backbone`, already aborted). It aborts now.
+- `cluster_settings["sieve"]` was `10` (int) or `"none (every frame)"` (str) in the same key of
+  `summary.json`, which other programs read. It is always a number now, 0 meaning every frame.
+
+Tests: `test_f949_a_negative_distance_aborts`, `test_f949_a_ligand_mask_without_a_ligand_aborts`,
+`test_f949_the_sieve_of_the_summary_is_always_a_number`.
+
+### F960 (2026-12-30). The identity of a reused batched pose did not include the LIGAND: a pose of another molecule passed for a result [REPRO] — **P0**: fixed (ligand md5 + composition of the batch in the entry, reuse opt-in, `--force` honoured)
+**How it was found.** Scientific review of the `--gpu-screen` branch, reproduced with the fake binary of the F928
+tests: `REPRO A: old ligand md5 922b2c6f… -> new faffcc85… | binary invoked: [] | affinities returned: [-8.628]`.
+**What was happening.** `gpuscreen.batch_key` built the identity of a batched docking out of receptor, centre, box,
+parameters, binary, engine, mode and version, and the index entry stored seed/key/batch/batch_size/manifest/script/
+staged_as. **Neither carried the md5 of `lig.pdbqt`**, although the module already computed it for the manifest, and
+`lookup()` compared only file + seed + key. So replacing the ligand (another SMILES, another pH, another
+protonation, another tautomer: everything `ligprep` can change) left the key untouched and `dock_one_gpu` returned
+the poses of the OLD molecule **without invoking the binary**, with `batched: true` in the record. That is exactly
+what the module's own docstring promised could not happen ("a stale file never passes for a result"), and what F928
+and PROJECT §5.29.1 claimed.
+**Four parts of the same hole.** The first is the bug; the other three are what let it reach a user.
+(a) **The ligand was in no check.** Fixed: the entry carries `ligand_md5` and `lookup` compares it against the md5
+of the `lig.pdbqt` the stage is docking now.
+(b) **`--force` did not reach here.** It only acts in `pipeline.should_skip` (`pipeline.py:150-152`), so on this
+branch `--force` could hand back the old file, where on `main` it always re-docked. Fixed: `s05_dock` passes
+`reuse_batch=False` when `--force` is given, and says so in the log.
+(c) **The lookup was unconditional** (`dockengines.py`), so it also reached GPU runs that never asked for
+`--gpu-screen` — a flag whose whole point is that it is opt-in because it changes the random draw (F929). Fixed:
+`dock_one_gpu(..., reuse_batch=False)` by default and the stage only turns it on with `--gpu-screen`.
+(d) **The composition of the batch was not in the identity either**, although F929 declares that it is part of it.
+Fixed: the manifest carries a `batch_digest` (sha256 over staged name → md5, sorted by name) which goes into the
+entry, and `lookup` re-reads the manifest from disk and refuses the entry if the composition is not the one
+recorded, if the slot the ligand was staged in no longer holds it, or if the manifest is gone. It cannot verify the
+ORDER (that is `directory_iterator`'s, see F929), and it does not claim to.
+**What was NOT changed.** The key still leaves `seed` and `runs` out, for the reasons written in `batch_key`.
+Tests: `test_f960_the_pose_of_another_ligand_is_not_reused`, `test_f960_the_same_ligand_still_reuses_the_batch`,
+`test_f960_force_does_not_reuse_the_grouped_poses`, `test_f960_without_gpu_screen_the_index_is_not_looked_up`,
+`test_f960_another_batch_composition_invalidates_the_entry`,
+`test_f960_without_its_manifest_the_entry_is_not_a_result`,
+`test_f960_the_entry_records_the_ligand_and_the_composition` (`tests/test_gpu_screen_fixes_f960.py`).
+
+### F961 (2026-12-30). The "MEASURED peak of the invocation" was the historical maximum over every child of the process, and it could be Psi4's [VERIF] — **P0**: fixed (the invocation is measured in isolation, or it is not called measured)
+**What was happening.** `gpuscreen.peak_child_rss_mib()` read
+`resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss` after each invocation and the WARNING of `_resize` called
+the result MEASURED and attributed it to the GPU binary. `ru_maxrss` of `RUSAGE_CHILDREN` is **the maximum over all
+the children the process has already waited for**, and it never goes down: demonstrated by the review on the lab
+server (Linux, 2026-12-30), where after a child of 400 MiB a later child of 10 MiB still reported 408 MiB. It is
+not reproducible on the PC (Windows has no `resource` module), which is why the unit tests could not see it.
+In `batch --gpu-screen` the preparation pass runs antechamber, sqm, **Psi4** (RESP is the default since
+2026-09-28), tleap and obabel as children of the same process, every one of them heavier than the docking, so
+the number was most likely theirs.
+**Why it mattered twice.** (1) The docstring ("nothing about the footprint of the binary is assumed or invented"),
+the WARNING, F930 and the MANUAL asserted something false, which is the invariant of not inventing (PROJECT §2);
+(2) `_resize` shrinks the batch monotonically, never grows it, so one peak frozen by somebody else's child took the
+batch down to 1 ligand per invocation and threw away the whole point of F928.
+**Why `after - before` does not rescue it.** A maximum is not an accumulator: if the previous maximum is higher,
+the delta is 0 for an invocation that really took 8 GB; if it is lower, the delta is the difference between two
+maxima, which is not the footprint of anything.
+**Fix.** The invocation is asked for its own number: the persisted `.sh` runs the binary under GNU
+`/usr/bin/time -v -o <batch>/peak_rss.txt`, which reports `Maximum resident set size (kbytes)` of **that one
+command**, and `gpuscreen.peak_rss_mib` reads it. It is an external measurement of that process tree alone, it is
+inside the script that is persisted (so re-running it by hand measures the same thing) and it needs no bookkeeping
+in the parent. Where GNU time is not available (Windows, macOS, a Linux without the `time` package) there is NO
+peak: `rss_probe` returns None, the batch is not resized, and the log says it cannot be measured instead of using
+the word MEASURED. The peak of an invocation that DIED is not used either.
+**What was considered and rejected.** `resource.wait4` would mean owning the fork (the subprocess is launched by
+`shell.run_script`, which is the single source of truth for every external command) and reading `VmHWM` would mean
+sampling `/proc/<pid>` while the child lives, which misses a peak between samples. `/usr/bin/time` measures the
+whole life of the process, from outside, with no polling.
+**[HIPO] until measured on a GPU:** the MiB per ligand (measurement 2 of PROJECT §5.29.1) — the correct tool for it
+is now in place, nothing has been run yet.
+Tests: `test_f961_the_lying_accumulator_is_gone`,
+`test_f961_the_peak_is_read_from_the_report_of_that_invocation`,
+`test_f961_the_script_asks_the_invocation_for_its_own_peak`,
+`test_f961_what_cannot_be_measured_is_not_called_measured`.
+
+### F962 (2026-12-30). ONE oversized ligand aborted the whole screening from inside the staging loop, after paying the preparation of the N ligands [REPRO by reading the code] — **P1**: fixed (the library is judged in `plan()` and the ligands that cannot be grouped are excluded and named)
+**What was happening.** `gpuscreen._one_invocation` called `dockengines.check_gpu_ligand` for every ligand as it was
+staged. That function raises `PreflightError`, which is not a `StageError`, so nothing in the grouped pass caught
+it: a ligand of 130 atoms (F931) or with a Meeko-opened ring (F233) ended the campaign — **after** the whole library
+had been prepared with RESP, and **even with `--continue-on-error`**, which is what the MANUAL's own example uses.
+**Fix.** The check runs in `gpuscreen.plan`, over every ligand, before a single invocation. The ones that cannot go
+into a grouped invocation are left OUT of the plan and listed in a WARNING with the reason; they are not lost,
+because the `dock` stage runs them one at a time and fails there with the real reason (and with
+`--continue-on-error` the rest of the campaign goes on). If NOT ONE ligand can be grouped, it aborts with the list
+and the ways out. `Plan.skipped` carries them and the report of `run()` repeats them.
+Tests: `test_f962_an_oversized_ligand_is_excluded_not_fatal`, `test_f962_if_no_ligand_can_be_grouped_it_aborts`.
+
+### F963 (2026-12-30). The aborts of `--gpu-screen` lived in `plan()`, which runs after the whole library has been prepared [REPRO by reading the code] — **P1**: fixed (`check_flags` before the preparation pass)
+**What was happening.** The wrong-engine abort and the two bad-number aborts (`--gpu-batch-size` negative,
+`--gpu-mem-limit < 1`) were inside `gpuscreen.plan`, and `batch.py` only calls `plan` after the preparation pass of
+the whole library. A typo in a flag cost the hours of sqm/RESP of every substrate before being reported. That is the
+opposite of "fail early and with instructions" (PROJECT §2).
+**Fix.** `gpuscreen.check_flags(args)` holds everything that can be judged without the prepared systems and
+`batch_cmd` calls it before preparing anything; `plan()` calls the same function, so there is one definition of each
+abort. The two numbers are checked BEFORE resolving the engine, so a typo is caught even on a machine with no GPU
+binary to resolve.
+Tests: `test_f963_check_flags_aborts_without_touching_a_system` (3 cases),
+`test_f963_batch_checks_the_flags_before_preparing_anything`.
+
+### F964 (2026-12-30). `batch --proteins-file … --gpu-screen` ran one process per ligand without a word [REPRO by reading the code] — **P1**: fixed (it aborts with the way out)
+**What was happening.** `--gpu-screen` is declared in the `common` parser (`cli.py`), but only `batch_cmd` reads it,
+and `batch_cmd` dispatches to `pool_cmd` (N proteins × M substrates) BEFORE looking at it. The campaign that most
+wants the grouped pass — a matrix of proteins against a library — ran one invocation of the binary per ligand and
+said nothing, against "nothing silent" (PROJECT §2).
+**Decision and fix.** It ABORTS instead of warning: the flag either does what it says or it is refused, and a
+WARNING in a campaign of hours is a line that scrolls past. Supporting it was weighed and left out: every protein is
+a different receptor and a grouped invocation takes a single `--receptor`, so the matrix would have to be
+restructured into one screening per protein inside `pool_cmd`, which also owns `copy_tree`, `skip_existing` and the
+`from_stage` inheritance — not a cheap change, and it touches the same precedence as F969. The message says what to
+do: one `molechestra batch --gpu-screen` per protein, or drop the flag.
+Tests: `test_f964_pool_with_gpu_screen_does_not_run_in_silence`.
+
+### F965 (2026-12-30). `batch --gpu-screen` without `-o` died with a bare `TypeError` [REPRO] — **P2**: fixed (one definition of the default folder)
+**What was happening.** `batch_cmd` did `Path(a.output or "systems")` and `gpuscreen.plan` did
+`Path(getattr(args, "output", "."))`, while `-o` has `default=None`: without `-o` the screening built `Path(None)`
+and the user got `TypeError: argument should be a str or an os.PathLike object where __fspath__ returns a str, not
+NoneType` — not a molechestra error, with no exit code of its own and no instructions. Two places also disagreed
+about where the systems live (`systems/` vs `.`).
+**Fix.** `batch.DEFAULT_OUTPUT` and `batch.base_dir(args)`: one definition, used by `batch_cmd`, by `pool_cmd` and
+by `gpuscreen.plan`.
+Tests: `test_f965_without_o_the_screening_uses_the_default_of_batch`.
+
+### F966 (2026-12-30). The identity of a batched docking hashed the host binary but not the compiled kernels [VERIF] — **P2**: fixed (the kernels are in the key)
+**What was happening.** `batch_key` carried the md5 of `AutoDock-Vina-GPU-2-1` and not the md5 of
+`Kernel1_Opt.bin` / `Kernel2_Opt.bin`, which are what actually computes: the host binary only drives them. The
+upstream README's own build has two steps (`make source` compiles the kernels, `make` reuses them), so running
+`make source` again for another GPU architecture changes what computes without the binary changing a byte, and the
+old poses would still have passed as this engine's answer. `dockengines.GPU_KERNELS` already named the two files.
+**Fix.** `gpuscreen.kernel_md5s` goes into the payload of `batch_key` and `KEY_VERSION` goes to 2, so an index from
+before the change is simply not recognised instead of being read with today's meaning.
+Tests: `test_f966_the_compiled_kernels_are_part_of_the_key`, `test_f966_the_key_changes_with_the_kernels`.
+
+### F967 (2026-12-30). The box check of F9 was not applied to the ligands of a batch [REPRO by reading the code] — **P2**: fixed (it runs in `plan()`)
+**What was happening.** `gpuscreen.plan` picked one box for the whole batch and never ran `_check_ligand_fits`
+(F9), so a ligand that does not fit the shared box went into the grouped invocation anyway and was only rejected
+later, by the `dock` stage, one ligand at a time. Vina does not warn about a small box: it returns bad poses or
+none.
+**Fix.** `plan()` runs `s05_dock._check_ligand_fits` on every ligand against the box the batch is going to use, and
+excludes the ones that do not fit by the same route as F962 (listed, named, docked on their own by the stage).
+Tests: `test_f967_a_ligand_that_does_not_fit_the_box_is_excluded`.
+
+### F968 (2026-12-30). The documentation of `--gpu-screen` asserted things the code does not do, and cited the wrong finding [VERIF] — **P1**: fixed in place
+**Four separate claims, all corrected where they were written** (and marked inside F928/F929/F930):
+1. **Wrong citation (the worst of the four, because the whole argument of F929 rests on it).** F929 cited
+   "-8.605 ± 0.020 kcal/mol (n = 12, range 0.072)" and "RMSD 0.165 ± 0.092 Å, 66/66 pairs < 2 Å" as "(F194,
+   2026-11-19)". F194 has no RMSD between poses: it measures GPU memory and the collisions of simultaneous
+   invocations, all with a fixed seed. The `-8.605 ± 0.020` is in **F193**, and the RMSD pairs are in the campaign
+   file `<lab-server>:~/vina_gpu_20261119/resultados/analisis_completo.txt`, first block
+   (`AutoDock-Vina-GPU-2.1 / auto`). Corrected in F929, in the docstring of `gpuscreen.py`, in PROJECT §5.29.1 and
+   in MANUAL. Two caveats were added there as well: the dispersion is **n = 1 system and 1 ligand** (1OWE, 22 heavy
+   atoms, top-1 pose) and carrying it to ligands of up to 129 atoms is an extrapolation; and "reproducible only
+   with the same batch composition" does not mean that the same composition DOES reproduce — the order is
+   `directory_iterator`'s and the standard does not specify it.
+2. **"up to `ligprep`"** in five places (F928, PROJECT §5.29.1, PROJECT_ES, MANUAL and the error message of
+   `plan`), where the code uses `STAGES[STAGES.index("dock") - 1]` = **`recprep`** — which is the right stage,
+   because the grouped pass reads `receptor.pdbqt`. The message now derives the name from `STAGES`
+   (`gpuscreen.PREP_LAST`), so it cannot drift again.
+3. **The MANUAL table** gave `--gpu-batch-size | 200` without the "chosen, not measured" that the code, F930 and
+   PROJECT §5.29.1 do carry. Added.
+4. **The "at least 3× faster at N = 200" criterion** of the measurement plan (PROJECT §5.29.1 and its translation)
+   was a threshold with no source: nobody has published a speed-up for `--ligand_directory`, and the 3 was invented.
+   Replaced by what can be said without a source: report the ratio with its n, against the fixed cost it is meant
+   to amortise, and say what the number says.
+Tests: `test_f968_the_message_names_the_stage_the_code_stops_at` (the one of the four that a test can hold).
+
+### F969 (2026-12-30). The grouped mode forces `--from dock` on the second pass, and that turns on the inheritance of arguments from `state.json` [VERIF] — 📋 OPEN (P1): it touches the precedence of arguments, the decision is the user's
+**What happens.** With `--gpu-screen`, `batch_cmd` splits the batch into two passes and calls the second one with
+`from_stage="dock"` hard-coded (`batch.py`, `_run_range(..., from_stage="dock", to_stage=a.to_stage)`). The
+docstring of `_run_range` says it explicitly: «a `from_stage` that is not None makes `run_all` inherit the arguments
+from state.json, and that must not start happening on its own». With `--gpu-screen` it DOES start happening on its
+own: a batch the user launched with no `--from` at all gets, from `dock` onwards, the arguments stored in each
+system's `state.json` on top of the ones on the console. For a library prepared in this same run the stored
+arguments are the ones just written, so in the common case the two agree; they do not have to agree when the systems
+come from an earlier run, or from another config, or when `--config` changed between the two.
+**Why it is not fixed here.** The rule is PROJECT §2: «the console always wins: flags > `state.json` > `--config` >
+library > defaults». Making the second pass not inherit (passing the inheritance explicitly instead of deriving it
+from `from_stage`) changes the precedence for `--gpu-screen` only, and making `--gpu-screen` inherit on purpose
+changes what `batch` means. Both are decisions about the precedence of arguments, and that is not a decision to take
+inside a bug fix.
+**What it would take to measure it.** A `batch --gpu-screen` over systems whose `state.json` holds a docking
+argument different from the one on the console (for instance `--dock-preset`), and checking which one the `dock`
+stage uses in the second pass. It has not been run: it needs a prepared library.
+**Options on the table.** (a) `_run_range` gets an explicit `inherit=` and the grouped second pass passes
+`inherit=False`, so `--gpu-screen` changes nothing about precedence; (b) it is left as it is and documented in
+MANUAL and PROJECT as a difference of the grouped mode; (c) the whole `batch` inherits, which is a change of
+`batch`, not of this flag. No test is written until the option is chosen; the test that will hold it is
+`test_f969_the_grouped_second_pass_does_not_inherit_from_state` (name reserved).
+
+### F980 (2026-12-30). The log check of cpptraj let through the failures that write a WRONG NUMBER [REPRO] — **P1**: fixed
+**What was there.** `analysis/cpptraj.py::_check_cpptraj_log` aborted on `Error:` and warned about four
+warnings (`selects no atoms`, `contains no data`, `has no sets containing data`, `Coordinates out of bounds`).
+Those are the failures that leave the file EMPTY. The ones that leave it FULL OF WRONG NUMBERS passed. Two,
+measured on 2026-12-30 with cpptraj V7.6.2 (AmberTools 26, conda env `ambertools26`) against
+`$AMBERHOME/AmberTools/src/cpptraj/test/tz2.ortho`:
+
+* **`secstruct` (DSSP) without amide hydrogens returns the whole H-bond part of the table as zeros.** The same
+  10 frames, solute only, with and without `strip @H=`:
+
+  ```
+  # with hydrogens              # without hydrogens (strip @H=)
+  #Residue   Extended ...       #Residue   Extended ...   Bend
+         2     1.0000                  2     0.0000      0.0000
+         3     1.0000                  3     0.0000      0.0000
+         4     1.0000                  4     0.0000      0.0000
+         5     0.9000                  5     0.0000      0.0000
+  # totalout, frame 1:          # totalout, frame 1:
+  #   Extended 0.615 Turn 0.154 #   Extended 0.000 ... Bend 0.231
+  ```
+
+  `rc=0` in both. The whole log of the second one says, about this:
+  `Warning: Res SER:1 is missing atoms H` (one line per residue). Everything DSSP decides from the backbone
+  hydrogen bond (Extended, Bridge, 3-10, Alpha, Pi, Turn) collapses to zero; only `Bend`, which is geometric,
+  survives — so the table is NOT all zeros and a check of "all zeros" does not see it either. What sees it is
+  the warning.
+* **`molsurf` writes `-1.0000` on a frame and says nothing.** `molsurf` over the whole box of `tz2.ortho`:
+
+  ```
+  #Frame         ms_all
+         1   14487.1344
+         2   14468.0409
+         3      -1.0000
+  ```
+
+  `rc=0`, and the log carries NO `Error:` and NO `Warning:`: the only trace is a bare line printed in the middle
+  of the progress bar, `" 0% 11% reroute(): cusp edge mismatch"`. A negative area is not a result; the mean of
+  that column is.
+
+**Fix.** `_check_cpptraj_log(log, name, work=None)`:
+* `is missing atoms` joins the suspicious warnings (`EMPTY_OUTPUT_WARNINGS`), and so does
+  `Setup incomplete for` (scientific review): a mask that selects nothing words the cause DIFFERENTLY in every
+  action and only some say `selects no atoms` (measured: `distance` -> "One or both masks have no atoms",
+  `rms` -> "No atoms in mask", `radgyr` -> "Mask contains 0 atoms", `nativecontacts` -> "Nothing selected for",
+  `atomicfluct` -> "No atoms selected for mask", `hbond` -> "DonorMask has no atoms"). `Setup incomplete for` is
+  the only line all of them print, and without it an empty mask went through unnoticed in `hbonds`, `contacts`,
+  `natcontacts` and the site check;
+* `BARE_FAILURE_MESSAGES` carries the failures printed without a prefix (`reroute(): cusp edge mismatch`), looked
+  for inside the line and not at its start, because they come in the middle of the progress bar;
+* with `work` -the directory cpptraj ran in- the TABLES it declares in its own `DATAFILES` section are read
+  (only the `Standard Data File` ones: a Gnuplot matrix or a repout `.pdb` is not a column of numbers). A `nan`
+  or an `inf` **aborts** in any table. A NEGATIVE value aborts only in a table written by an action of
+  `NONNEGATIVE_ACTIONS`, the actions whose value cannot be negative because of WHAT THEY COMPUTE (`rms`,
+  `atomicfluct`, `radgyr`, `distance`, `angle`, `molsurf`/`surf`, `nativecontacts`, `hbond`, `secstruct`,
+  `watershell`). The action is read from the `.in` of the step. A table of ALL ZEROS of one of those actions
+  warns, naming both readings (there is genuinely nothing there, or the masks selected the wrong atoms).
+**What decides is the ACTION, not the shape of the data (scientific review).** The first version aborted on a
+negative value in a column that was otherwise `>= 0`, with a majority filter so that signed quantities would not
+fire it. Two measured defects: (a) it aborts an ordinary analysis of dihedrals -`multidihedral chip` over
+tz2.ortho gives `chip:11` = `169.20 167.73 168.15 173.06 176.14 -176.36 -178.53 175.36 -176.75 179.62`, a
+dihedral at 180 degrees that crosses to the other side in 3 of the 10 frames, and `analyze` has no try/except,
+so the whole run dies with no `SUMMARY.md`- and (b) it turns ITSELF OFF when the failure is worst: with more
+than half the frames at `-1.0000` it only warned, and the published mean would have been made of sentinels. The
+50 % threshold was besides a numeric criterion with no source. With the registry, an action that is not in it is
+not judged (its negatives and its zeros say nothing), so a new analysis never aborts a run on its own: adding
+one is a deliberate act, with what it computes written down.
+**Where the table is.** cpptraj reports in `DATAFILES` the BASE NAME of the file and not the path it was given
+(measured on a real run: the `.in` says `out analysis/data/rep1_rmsd_bb.dat` and the log says
+`rep1_rmsd_bb.dat`), so the name AND the action are resolved against the `.in` of the step, which sits next to
+the log; if it is not found there, the file is not read rather than reading another one with the same name.
+**What is NOT covered (measured, and the MANUAL says so).** What `runanalysis`/`crdaction` writes -the PCA, the
+clustering- appears in no `DATAFILES` section (`04_pca.log` and `05_cluster.log` of a real run have none), so
+those tables are never read. Neither are the `avgout` of `hbond` (`Avg. solute-solute HBonds`) nor the `maskout`
+of the binding site (`Atoms in mask`), which are not `Standard Data File`. What IS read on a real run: the 5
+tables of `02_rmsd`, the 1 of `03_rmsf`, the 3 of `06_dist`, the 1 of `08_contacts` and the 1 of
+`09_natcontacts`.
+Without `work` the data check is skipped instead of guessing. `_cpptraj` and `sitecheck._run_cpptraj` pass it.
+**Evidence that it does not fire where it should not.** A real `molechestra analyze` (tz2.ortho as a system of
+13 residues + 1691 waters, 10 frames, `--analyses rmsd,rmsf,pca`, cpptraj V7.6.2 in WSL) finishes with its three
+analyses, resolves and reads the four tables of the `rmsd` and `rmsf` steps and raises neither an abort nor a
+warning; the scientific review repeated it over the ten steps of a real protein + NADPH + ligand system (a
+`.dat` of the prochiral face among them, measured between -119 and -178 degrees) with no false positive.
+Replacing ONE value of the `bb` column of that run's `rep1_rmsd_bb.dat` by `-1.0000` it aborts naming the file,
+the column and the row. The four real logs of F980 (molsurf, DSSP without hydrogens, the hbond of the renamed
+ligand and a healthy one) go through the check as they came out of cpptraj: the first aborts, the second gives
+13 `is missing atoms` warnings, the third the ALL ZEROS warning and the fourth says nothing.
+**The row is not the frame.** The abort says which ROW of the `.dat` carries the value and that it is the index
+in the STRIPPED trajectory: with `--stride`/`--start-frame` the frame of the production is
+`start + (row-1)*stride`. Saying "use --start-frame/--stop-frame" without that, as the first version did, points
+at the wrong frame.
+Tests: `test_f980_the_missing_atoms_warning_is_reported`, `test_f980_a_failure_printed_without_a_prefix_is_reported`,
+`test_f980_a_negative_area_aborts`, `test_f980_nan_in_the_data_aborts`, `test_f980_a_table_of_zeros_warns`,
+`test_f980_a_setup_that_did_not_complete_is_reported`, `test_f980_a_dihedral_does_not_fire`,
+`test_f980_a_dihedral_that_crosses_180_does_not_abort`,
+`test_f980_a_column_that_already_goes_negative_does_not_fire`,
+`test_f980_a_table_of_cluster_numbers_is_not_a_magnitude`, `test_f980_a_healthy_table_passes`,
+`test_f980_only_the_files_cpptraj_says_it_wrote_are_read`,
+`test_f980_the_table_is_found_through_the_in_script`, `test_f980_every_run_of_the_script_is_read`,
+`test_f980_without_the_work_dir_nothing_is_read` (the logs and the `.dat` of the tests are the ones cpptraj wrote,
+copied literally; the nine that describe the bug fail on the old check).
+
+### F981 (2026-12-30). The hydrogen bonds were looked for by atom NAME, not by element [REPRO] — **P1**: fixed
+**What was there.** `analysis/calculations.py::_ana_hbonds` emitted six masks of the form `<mask>@N*,O*` as
+`donormask`/`acceptormask`. In cpptraj `@` selects by atom **name** and the mask is case-sensitive
+(`@{atom namelist}`, "All masks are case-sensitive", *Atom Mask Selection Syntax* of the Amber manual,
+https://amberhub.chpc.utah.edu/atom-mask-selection-syntax/); selecting by **element** is `@/`, documented in the
+same table as `@/{atom_element_name}`, example `@/N`. For a protein the two coincide by accident -the names of
+the donors and the acceptors start with N or O- but the atom names of a ligand or of a cofactor are whatever
+whoever wrote its parameters chose, and molechestra takes that file from outside with `--cofactor-prep` /
+`--cofactor-lib` (`cli.py:227-230`). Measured with cpptraj V7.6.2 on `tz2.ortho` (10 frames, `strip :WAT`,
+donor and acceptor over `:1-13`):
+
+```
+                                       distinct H-bonds    mean per frame
+names as they come   @N*,O*                    9               4.778
+names as they come   @/N,O                     9               4.778
+N/O of residues 1-6 renamed X1/X2:
+                     @N*,O*                    0               0.000   <- and NO warning
+                     @/N,O                     9               4.778   <- the same 9
+```
+
+The renaming (`change atomname from :1-6@N* to X1`) is what a ligand or a cofactor whose author did not name the
+atoms by element looks like. cpptraj says NOTHING because the mask is not empty: the protein keeps filling it, so
+there is no `selects no atoms`, and the report says "0 hydrogen bonds" where the honest answer is "I did not look
+for them". On the untouched system the two masks select exactly the same atoms (1729 with `@N*,O*` and with
+`@/N,O`; 20 with `@N*` and with `@/N`), so the change does not move a single number of a standard run.
+**How much it changes a real case: not quantified on one of ours.** The 48 ligands of
+`cofactors/published/ligands` were read (2187 atoms): not one has an N or O whose name does not start with N or O,
+because antechamber names them by element. The hole is for a `.prep`/`.lib`/`.off` from outside, which is exactly
+what `--cofactor-prep`/`--cofactor-lib` are for.
+**Fix.** The six masks become `@/N,O` (same elements, same definition of donor and acceptor: nothing scientific
+moves). What `@/` reads is the element of `%FLAG ATOMIC_NUMBER`: tleap always writes it and the `parmwrite` of
+the stripped topology keeps it (measured with `AFV.parm7` of the cpptraj test set: the block survives
+`parmstrip`+`parmwrite`), but with an `analyze --prmtop` from outside that has no such block cpptraj assigns the
+element from the mass and the NAME, and there `@/N,O` degrades to what `@N*,O*` did. It is in the docstring.
+A mask by element also leaves OUT what the one by name let in: on `dna30.parm7`, which has ions, `@N*,O*`
+selects 13750 atoms and `@/N,O` 13692, and the difference is exactly the 58 `Na+` (scientific review). In
+molechestra that changes nothing today, because the environment of `hbond` is protein + cofactor and the ions are
+not in it.
+**What F980 does NOT add here.** `_ana_hbonds` only writes `avgout`, which cpptraj declares as
+`Avg. solute-solute HBonds` and not as `Standard Data File`: the ALL ZEROS warning of F980 does NOT reach the
+hydrogen bonds. If the per-frame series is wanted to be checked, `out` has to be added to the action.
+**Checked on a real `molechestra analyze`** (tz2.ortho with `--lig-resname TRP`, so the 4 TRP are the ligand and
+the other 9 residues the environment; cpptraj V7.6.2 in WSL): the `.in` it generates,
+`hbond hb_lig_don donormask :2,4,9,11@/N,O acceptormask :1,3,5-8,10,12-13@/N,O`, runs with no error or warning
+and finds `TRP_2@O <- THR_3@HG1  Frac 0.3000  2.7627 A  157.68 deg`. Running the SAME `.in` with the old
+`@N*,O*` gives a file **identical byte for byte** (`diff` empty) in the two series: on a standard system the fix
+does not move a number.
+Tests: `test_f981_the_masks_select_by_element`, `test_f981_every_hbond_mask_is_by_element`,
+`test_f981_the_ligand_and_the_cofactor_keep_their_residue`, `test_f981_no_mask_by_name_survives_anywhere`
+(the four fail on the old masks). `test_f422_each_gives_one_hbond_series_per_ligand` asserted the old mask
+literally and now asserts `:6@/N,O`.
+
+### F982 (2026-12-30). The same thing in `!@H=`: a heavy atom named H* is dropped from every "heavy atoms" mask [REPRO] — **P2**: open, not fixed here
+**What there is.** `!@H=` ("everything that is not hydrogen") appears in `analysis/calculations.py` in the RMSD
+of the complex, in that of the ligand and of the cofactor, in the one referred to the site, in the clustering and
+in `nativecontacts`, and in `sitecheck.py:241`. `=` is cpptraj's wildcard (same as `*`) and `@` selects by name,
+so the mask means "whose name does not begin with H", not "which is not a hydrogen". Measured on `tz2.ortho`
+renaming one atom of residue 5 to `HG` (mercury's name in AMBER, which molechestra lists among the ions,
+`resnames.py:67`):
+
+```
+heavy atoms of residue 5 with  !@H=  : 8    N CA CB CG    OE1 OE2 C O
+heavy atoms of residue 5 with  !@/H  : 9    N CA CB CG HG OE1 OE2 C O
+```
+
+On the untouched system both give the same 116 solute heavy atoms. So a system with a mercury ion (or any atom
+whose name starts with H and is not a hydrogen: `HG`, `HE`, `HF`, `HO`) silently loses it from the complex RMSD,
+from the contacts, from the clustering and from the site check.
+**Why it is not fixed here.** The same pattern lives in `_ana_cluster`, which another branch is changing right
+now (the clustering methods). Fixing six of the seven places would leave two different definitions of "heavy
+atom" inside the same analysis, which is worse than the bug. It goes in one change, with its test, when that
+branch lands: `!@H=` -> `!@/H` in `calculations.py` and in `sitecheck.py`, and the measurement above as the
+regression test.

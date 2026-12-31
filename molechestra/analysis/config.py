@@ -20,6 +20,8 @@ from ..context import Ctx
 from ..context import no_ligand as _no_ligand
 from ..errors import PreflightError, StageError
 from ..shell import which
+from . import clustering
+from .clustering import ClusterCfg
 from .constants import (
     ANALYSES,
     EXTRA,
@@ -70,6 +72,11 @@ class AnaCfg:
     sieve: int
     cpptraj: str
     force: bool
+    #: F940: WHICH clustering and with what (analysis/clustering.py). It is
+    #: the authority: `clusters` and `sieve` above are kept because half the
+    #: test suite builds an AnaCfg with them, and `__post_init__` keeps the
+    #: three in step so there is still ONE value for each.
+    cluster: ClusterCfg | None = None
     explicit_pairs: list = field(default_factory=list)
     #: bootstrap resamplings across replicas (C#15)
     n_boot: int = cv.N_BOOT
@@ -137,6 +144,16 @@ class AnaCfg:
     def __post_init__(self):
         self.trajs = [[t] if isinstance(t, (str, Path)) else list(t)
                       for t in self.trajs]
+        # ONE source of truth for the clustering (F940). Built here out of
+        # `clusters`/`sieve` when nobody passed a ClusterCfg (that is how the
+        # tests and any direct construction build one); otherwise the
+        # ClusterCfg wins and the two old fields are brought into line.
+        if self.cluster is None:
+            self.cluster = ClusterCfg(clusters=int(self.clusters),
+                                      sieve=int(self.sieve))
+        else:
+            self.clusters = self.cluster.clusters
+            self.sieve = self.cluster.sieve
 
     @property
     def data(self) -> Path:
@@ -415,6 +432,10 @@ def _build_cfg(ctx: Ctx, *, require_trajs: bool = True) -> AnaCfg:
     from ..paths import subdir
     outdir = subdir(work, getattr(a, "analysis_dir", None), "analysis")
 
+    # F940: the clustering, validated against the cpptraj table BEFORE
+    # anything runs (a parameter of the wrong algorithm aborts here)
+    cluster = clustering.build(a)
+
     cfg = AnaCfg(
         work=work, outdir=outdir,
         prmtop=prmtop, trajs=trajs, ref=ref, analyses=analyses,
@@ -425,10 +446,9 @@ def _build_cfg(ctx: Ctx, *, require_trajs: bool = True) -> AnaCfg:
         topo=topo, cof_reactive=cof_reactive, lig_reactive=lig_reactive,
         nac_cutoff=float(getattr(a, "nac_cutoff", None) or NAC_CUTOFF),
         nac_angle=parse_angle_range(getattr(a, "nac_angle", None)),
-        clusters=int(getattr(a, "clusters", None) or 5),
+        cluster=cluster, clusters=cluster.clusters, sieve=cluster.sieve,
         pca_modes=int(getattr(a, "pca_modes", None) or 3),
         cluster_bb=bool(getattr(a, "cluster_backbone", False)),
-        sieve=int(getattr(a, "sieve", None) or 10),
         cpptraj=binary, force=bool(getattr(a, "force", False)),
         n_boot=int(getattr(a, "bootstrap", None) or cv.N_BOOT),
         site_radius=float(getattr(a, "site_radius", None) or SITE_RADIUS),
@@ -471,6 +491,13 @@ def _build_cfg(ctx: Ctx, *, require_trajs: bool = True) -> AnaCfg:
     spec = getattr(a, "reactive_pair", None)
     if spec:
         cfg.explicit_pairs = parse_reactive_pairs(spec, topo)
+
+    # F940/F942/F943: what can only be checked once the prmtop has been read
+    # (one mask for two ligands, a metric that has no `nofit` where the
+    # clustering is measured without fitting)
+    clustering.check_against_system(cfg.cluster,
+                                    ligands=cfg.topo.ligand_resnames,
+                                    cluster_bb=cfg.cluster_bb)
 
     _native_contacts(cfg, a)
     _apply_reaction(ctx, cfg, a, lig_resname, cof_resname)

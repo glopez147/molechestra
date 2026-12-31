@@ -36,7 +36,8 @@ def test_f291_the_per_run_list_survives_in_dock_candidates(tmp_path,
     work = work_dir(tmp_path)
     seen_seeds = []
 
-    def fake_gpu(receptor, ligand, center, box, dp, seed, out, work):
+    def fake_gpu(receptor, ligand, center, box, dp, seed, out, work,
+                 reuse_batch=False):
         seen_seeds.append(seed)
         out.write_text(OUTPUT)
         dockengines.LAST_GPU_ATTEMPTS = 1
@@ -60,7 +61,8 @@ def test_f291_a_f194_retry_reaches_both_records(tmp_path, monkeypatch):
     work = work_dir(tmp_path)
     calls = {"n": 0}
 
-    def fake_gpu(receptor, ligand, center, box, dp, seed, out, work):
+    def fake_gpu(receptor, ligand, center, box, dp, seed, out, work,
+                 reuse_batch=False):
         calls["n"] += 1
         out.write_text(OUTPUT)
         # the 2nd run needed a retry of the binary (F194)
@@ -82,7 +84,8 @@ def test_f291_a_failed_run_is_counted_apart_from_the_achieved_ones(
     work = work_dir(tmp_path)
     calls = {"n": 0}
 
-    def fake_gpu(receptor, ligand, center, box, dp, seed, out, work):
+    def fake_gpu(receptor, ligand, center, box, dp, seed, out, work,
+                 reuse_batch=False):
         calls["n"] += 1
         dockengines.LAST_GPU_ATTEMPTS = 1
         if calls["n"] == 2:
@@ -110,7 +113,8 @@ def test_f291_a_run_that_retried_and_then_failed_keeps_its_attempts(
     work = work_dir(tmp_path)
     calls = {"n": 0}
 
-    def fake_gpu(receptor, ligand, center, box, dp, seed, out, work):
+    def fake_gpu(receptor, ligand, center, box, dp, seed, out, work,
+                 reuse_batch=False):
         calls["n"] += 1
         if calls["n"] == 2:
             # dock_one_gpu leaves LAST_GPU_ATTEMPTS at the attempt it was on
@@ -133,7 +137,8 @@ def test_f291_with_several_boxes_the_methods_record_is_the_winners(
         {"rank": 1, "center": [0, 0, 0], "box": [20, 20, 20]},
         {"rank": 2, "center": [5, 5, 5], "box": [20, 20, 20]}])
 
-    def fake_gpu(receptor, ligand, center, box, dp, seed, out, work):
+    def fake_gpu(receptor, ligand, center, box, dp, seed, out, work,
+                 reuse_batch=False):
         out.write_text(OUTPUT)
         if center == [0, 0, 0]:
             dockengines.LAST_GPU_ATTEMPTS = 1

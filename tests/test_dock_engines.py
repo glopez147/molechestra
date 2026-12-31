@@ -307,7 +307,8 @@ def test_engine_is_recorded_in_state_and_in_the_methods_record(
     (work / "center.json").write_text(json.dumps(
         {"center": [0, 0, 0], "box": [20, 20, 20], "source": "cofactor"}))
 
-    def fake_gpu(receptor, ligand, center, box, dp, seed, out, work):
+    def fake_gpu(receptor, ligand, center, box, dp, seed, out, work,
+                 reuse_batch=False):
         out.write_text(_OUTPUT)
         return [-8.628, -7.95]
 

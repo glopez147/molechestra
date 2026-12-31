@@ -64,6 +64,7 @@ this list (never the other way round):
   legacy_keys  old (Spanish) -> current keys of summary.json (F281)
   constants    which analyses there are, what is solvent, thresholds
   topology     read the prmtop; cpptraj masks; parse pairs/triplets
+  clustering   which clustering cpptraj runs and with what (the option table)
   config       AnaCfg: the configuration of the run (flags + state.json)
   fingerprint  what each cache was computed from (<cache>.source.json, F294)
   cpptraj      run cpptraj, strip the solvent, locate the site

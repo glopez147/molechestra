@@ -10,6 +10,7 @@ from __future__ import annotations
 import logging
 from typing import TYPE_CHECKING
 
+from . import clustering as _cluster
 from . import cpptraj as _cp
 from .constants import LIG_CONTACT_DISTANCE, PCA_VECS
 from .cpptraj import _header, _ref_tag, _rel, _trajin_all
@@ -230,9 +231,17 @@ def _ana_cluster(cfg: AnaCfg) -> None:
     conformation of the ligand, which for a rigid ligand says nothing.
 
     sieve N: clusters with 1 of every N frames and then assigns the rest.
-    Without this, a distance matrix of 30,000 frames does not fit in memory."""
+    Without this, a distance matrix of 30,000 frames does not fit in memory.
+
+    WHICH algorithm runs and with what parameters is `cfg.cluster`
+    (analysis/clustering.py, F940): by default the `hieragglo averagelinkage`
+    of always, and from the console any of the four cpptraj documents. This
+    function only decides WHAT is clustered (each ligand of the set, and the
+    backbone if it was asked for) and WHERE the files go."""
     t = cfg.topo
+    cl = cfg.cluster
     d = _rel(cfg.data, cfg.work)
+    _cluster.announce(cl, n_ligands=len(t.ligand_resnames))
     s = _header(cfg)
     s += _trajin_all(cfg)
     s += "\n# common frame: the protein aligned in every replica\n"
@@ -247,27 +256,31 @@ def _ana_cluster(cfg: AnaCfg) -> None:
         tag = t.series_tag(rn)
         reps_lig = cfg.outdir / f"clusters_lig{tag}"
         reps_lig.mkdir(parents=True, exist_ok=True)
+        # F945: the comment says what the command actually measures. With a
+        # metric that does not honour `nofit` (dme, qrmsd) this is NOT a
+        # binding-mode clustering, whatever was asked for.
         s += (("\n" if n else "")
-              + f"# binding modes of the ligand {rn} (nofit: what matters is "
-              "the position in the site)\n")
-        s += (f"cluster CLIG{tag.lstrip('_')} crdset CRD "
-              f"{t.mask_of_ligand(rn)}&!@H= rms nofit "
-              f"hieragglo clusters {cfg.clusters} averagelinkage "
-              f"sieve {cfg.sieve} \\\n"
-              f"  out {d}/clust_lig{tag}.dat "
-              f"summary {d}/clust_lig{tag}_summary.dat "
-              f"info {d}/clust_lig{tag}_info.dat \\\n"
-              f"  repout {_rel(reps_lig, cfg.work)}/lig repfmt pdb\n")
+              + (f"# binding modes of the ligand {rn} (nofit: what matters "
+                 "is the position in the site)"
+                 if cl.measures_position(target="ligand")
+                 else f"# clustering of the ligand {rn} by its internal "
+                      f"conformation ({cl.fit_description(target='ligand')})")
+              + "\n")
+        s += _cluster.command(
+            cl, name=f"CLIG{tag.lstrip('_')}",
+            mask=_cluster.ligand_mask(cl, t, rn), target="ligand",
+            prefix=f"{d}/clust_lig{tag}",
+            repout=f"{_rel(reps_lig, cfg.work)}/lig",
+            repdir=_rel(reps_lig, cfg.work))
     if cfg.cluster_bb:
         reps_bb = cfg.outdir / "clusters_bb"
         reps_bb.mkdir(parents=True, exist_ok=True)
         s += "\n# conformational states of the protein\n"
-        s += (f"cluster CBB crdset CRD {t.mask_protein}@CA rms "
-              f"hieragglo clusters {cfg.clusters} averagelinkage "
-              f"sieve {cfg.sieve} \\\n"
-              f"  out {d}/clust_bb.dat summary {d}/clust_bb_summary.dat "
-              f"info {d}/clust_bb_info.dat \\\n"
-              f"  repout {_rel(reps_bb, cfg.work)}/bb repfmt pdb\n")
+        s += _cluster.command(
+            cl, name="CBB", mask=_cluster.backbone_mask(cl, t),
+            target="backbone", prefix=f"{d}/clust_bb",
+            repout=f"{_rel(reps_bb, cfg.work)}/bb",
+            repdir=_rel(reps_bb, cfg.work))
     s += "runanalysis\nquit\n"
     _cp._cpptraj(cfg, "05_cluster", s, tag="cluster")
 
@@ -391,9 +404,28 @@ def _reactive_pairs(cfg: AnaCfg) -> list[tuple[str, str, str]]:
 def _ana_hbonds(cfg: AnaCfg) -> None:
     """Hydrogen bonds ligand<->protein and cofactor<->protein.
 
-    The masks are restricted to @N*,O* (real donors/acceptors): without that
-    cpptraj evaluates every pair and the calculation runs out of time without
-    giving anything new.
+    The masks are restricted to nitrogen and oxygen (the real donors and
+    acceptors): without that cpptraj evaluates every pair and the calculation
+    runs out of time without giving anything new.
+
+    They are selected BY ELEMENT (`@/N,O`) and not by name (F981). In cpptraj
+    `@` selects by atom NAME, so `@N*,O*` meant "the atoms whose name starts
+    with N or with O": for a protein that is the same set by accident, but the
+    atom names of a ligand or of a cofactor are whatever whoever wrote its
+    parameters chose (`--cofactor-prep`/`--cofactor-lib` take a file from
+    outside), and the name mask left its donors and acceptors out WITHOUT
+    warning -cpptraj only warns when a mask selects nothing, and the protein
+    kept the mask full. Measured on tz2.ortho (cpptraj V7.6.2, 10 frames):
+    with standard names both masks find the same 9 hydrogen bonds (4.778 per
+    frame); renaming the N/O atoms of 6 of the 13 residues, `@N*,O*` finds
+    ZERO and `@/N,O` still finds the same 9.
+
+    What `@/` reads is the ELEMENT of the topology, which comes from
+    `%FLAG ATOMIC_NUMBER`. tleap always writes it and the `parmwrite` of the
+    stripped topology keeps it (checked), but `analyze --prmtop` accepts a
+    topology from outside: in one without that block cpptraj assigns the
+    element from the mass and the NAME, and there `@/N,O` degrades to what
+    `@N*,O*` did.
 
     With more than one ligand in the site (--analyze-ligand each) there is ONE
     pair of sets per analyte. The environment stays what it always was -the
@@ -422,19 +454,19 @@ def _ana_hbonds(cfg: AnaCfg) -> None:
             tag = t.series_tag(rn)
             mask = t.mask_of_ligand(rn)
             s += f"# ligand {rn} <-> protein (+ cofactor)\n"
-            s += (f"hbond hb_lig_don{tag} donormask {mask}@N*,O* "
-                  f"acceptormask {around}@N*,O* "
+            s += (f"hbond hb_lig_don{tag} donormask {mask}@/N,O "
+                  f"acceptormask {around}@/N,O "
                   f"avgout {d}_hb_lig_don{tag}.dat\n")
-            s += (f"hbond hb_lig_acc{tag} donormask {around}@N*,O* "
-                  f"acceptormask {mask}@N*,O* "
+            s += (f"hbond hb_lig_acc{tag} donormask {around}@/N,O "
+                  f"acceptormask {mask}@/N,O "
                   f"avgout {d}_hb_lig_acc{tag}.dat\n")
         if t.cofactor:
             s += "\n# cofactor <-> protein\n"
-            s += (f"hbond hb_cof_don donormask {t.mask_cofactor}@N*,O* "
-                  f"acceptormask {prot}@N*,O* "
+            s += (f"hbond hb_cof_don donormask {t.mask_cofactor}@/N,O "
+                  f"acceptormask {prot}@/N,O "
                   f"avgout {d}_hb_cof_don.dat\n")
-            s += (f"hbond hb_cof_acc donormask {prot}@N*,O* "
-                  f"acceptormask {t.mask_cofactor}@N*,O* "
+            s += (f"hbond hb_cof_acc donormask {prot}@/N,O "
+                  f"acceptormask {t.mask_cofactor}@/N,O "
                   f"avgout {d}_hb_cof_acc.dat\n")
         s += "run\nquit\n"
         _cp._cpptraj(cfg, f"07_hbonds_rep{i}", s, tag=f"hbonds rep{i}")
