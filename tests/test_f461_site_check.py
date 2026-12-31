@@ -183,7 +183,7 @@ def test_f461_what_is_compared_is_the_inpcrd_against_the_last_eq_rst(
     assert "trajin rep1/eq5.rst" in s
     # the contact definition of the `contacts` analysis: heavy atoms, the same
     # cut-off, byresidue, and the native set taken from the reference
-    assert "nativecontacts name sc_LIG :12&!@H= :1-10,11&!@H=" in s
+    assert "nativecontacts name sc_LIG :12&!@/H :1-10,11&!@/H" in s
     assert "byresidue distance 4.5" in s
     assert "ref [ini]" in s
 
@@ -226,8 +226,8 @@ def test_f461_every_ligand_is_checked_not_only_the_unrestrained_one(
                           inpcrd=work / "SYS.inpcrd", topo=topo,
                           cpptraj="cpptraj", n_eq_stages=5)
     assert set(res["replicas"]["rep1"]["ligands"]) == {"LIG", "ETH"}
-    assert "nativecontacts name sc_LIG :11&!@H=" in seen["site_check_rep1"]
-    assert "nativecontacts name sc_ETH :12&!@H=" in seen["site_check_rep1"]
+    assert "nativecontacts name sc_LIG :11&!@/H" in seen["site_check_rep1"]
+    assert "nativecontacts name sc_ETH :12&!@/H" in seen["site_check_rep1"]
 
 
 # --------------------------------------------------------------------------- #

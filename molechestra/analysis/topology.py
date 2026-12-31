@@ -136,20 +136,50 @@ class TopoMap:
                             [i for v in self.others.values() for i in v])
         return _mask(everything)
 
-    @property
-    def mask_strip(self) -> str:
-        """What is thrown away when stripping: solvent + box ions (by resname,
-        so that it does not depend on the numbering). The crystal ions that come
-        before the solvent stay in 'others' and are not thrown away (F120); if
-        one of them has the same name as something in the solvent (crystal MG
-        and --salt-cation MG), by name both would go, and the mask falls back to
-        residue numbers."""
-        names = sorted({self.resnames[i - 1] for i in self.solvent})
+    def _solvent_mask(self, nums: list[int]) -> str:
+        """Mask of a part of the solvent, by resname when that is unambiguous.
+
+        By name so that it does not depend on the numbering. The crystal ions
+        that come before the solvent stay in 'others' and are not thrown away
+        (F120); if one of them has the same name as something in the solvent
+        (crystal MG and --salt-cation MG), by name both would go, and the mask
+        falls back to residue numbers."""
+        names = sorted({self.resnames[i - 1] for i in nums})
         if not names:
             return ""
         if set(names) & set(self.others):
-            return _mask(self.solvent)
+            return _mask(nums)
         return ":" + ",".join(names)
+
+    @property
+    def mask_strip(self) -> str:
+        """What is thrown away when stripping: solvent + box ions."""
+        return self._solvent_mask(self.solvent)
+
+    @property
+    def solvent_water(self) -> list[int]:
+        """The solvent residues that are WATER (F990: `--keep-water` keeps
+        these and throws away the ions next to them)."""
+        return [i for i in self.solvent if self.resnames[i - 1] in SOLVENT]
+
+    @property
+    def solvent_ions(self) -> list[int]:
+        """The box ions: the solvent that is not water."""
+        return [i for i in self.solvent if self.resnames[i - 1] not in SOLVENT]
+
+    @property
+    def mask_strip_ions(self) -> str:
+        """Only the box ions (F990). Empty if the box carries none."""
+        return self._solvent_mask(self.solvent_ions)
+
+    @property
+    def ions_by_number(self) -> bool:
+        """The ion mask had to fall back to residue NUMBERS (the F120 case).
+
+        It matters for `closest`, which renumbers what it keeps: a mask of
+        numbers taken on the full topology would mean other residues."""
+        mask = self.mask_strip_ions
+        return bool(mask) and mask[1:2].isdigit()
 
     def describe(self) -> str:
         parts = [f"protein {self.mask_protein} ({len(self.protein)} res"
@@ -294,6 +324,40 @@ def map_topology(prmtop: Path, *, lig_resname: str,
             "there.")
     tm.chains = _chains_from_runs(tm.protein)
     return tm
+
+
+def protein_molecules(prmtop: Path, tm: TopoMap) -> int | None:
+    """In how many MOLECULES of the prmtop the protein comes (F992).
+
+    It is not the same as `chains`, which splits by jumps in the residue
+    NUMBERING: in a dimer the two monomers are usually numbered one after the
+    other (1-288, 289-576) with no gap, and they are still two molecules of
+    the topology. What autoimage anchors on by default is the first MOLECULE,
+    so this is the number that decides whether that anchor is the whole
+    protein or just a piece of it.
+
+    `ATOMS_PER_MOLECULE` is what tleap writes and what cpptraj reads. None if
+    the topology does not carry it (a prmtop written by hand, the fixtures of
+    the tests): the caller then falls back to the chains."""
+    import bisect
+
+    from .. import prmtop as prmtop_io
+    if not tm.protein:
+        return None
+    try:
+        counts = [int(x)
+                  for x in prmtop_io.field(prmtop, "ATOMS_PER_MOLECULE")]
+        pointers = prmtop_io.residue_pointers(prmtop)
+    except (OSError, ValueError, StageError):
+        return None
+    if not counts or len(pointers) != len(tm.resnames):
+        return None
+    starts, total = [], 0
+    for c in counts:                      # first atom of each molecule
+        starts.append(total + 1)
+        total += c
+    mols = {bisect.bisect_right(starts, pointers[r - 1]) for r in tm.protein}
+    return len(mols)
 
 
 def _chains_from_runs(protein: list[int]) -> list[tuple[int, int]]:

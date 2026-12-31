@@ -380,7 +380,7 @@ def test_f167_cpptraj_scripts_carry_no_empty_masks(tmp_path,
     everything = "\n".join(scripts.values())
     assert "CLIG" not in everything and "hb_lig" not in everything
     assert "CBB" in everything and "hb_cof_don" in everything
-    assert " &!@H=" not in everything and " @N*,O*" not in everything
+    assert " &!@/H" not in everything and " @N*,O*" not in everything
 
 
 def test_f167_summary_states_no_ligand_and_what_was_skipped(tmp_path):

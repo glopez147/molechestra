@@ -30,6 +30,7 @@ from dataclasses import dataclass, field
 
 from .defaults import DEFAULTS, shown as _shown
 from .defaults import value as _value
+from .errors import PreflightError
 
 #: subcommands in the order they appear in the window (the rest, at the end)
 ORDER = ["all", "batch", "run", "analyze", "site-check", "pockets", "modes",
@@ -149,6 +150,17 @@ _RESP_DESTS = ("resp_geometry", "resp_python", "resp_cores", "resp_memory",
 
 def _rule(cond, reason):
     return (cond, reason)
+
+
+def _on(v, s, dest: str) -> bool:
+    """Is that option set AND does it apply?
+
+    F1010: what hangs off an option the window has GREYED OUT does not apply
+    either, because the greyed one is not passed (`argv_of`). Asking only
+    whether it has a value built commands such as `--extra-ref-mask` without
+    `--extra-ref`, which `analyze` then refuses."""
+    return _is_set(v.get(dest)) and all(cond(v, s)
+                                        for cond, _why in RULES.get(dest, ()))
 
 
 #: dest -> [(condition(values, sub) for it to be ACTIVE, why not)]. An
@@ -316,6 +328,17 @@ _add(["nac_angle"], lambda v, s: _is_set(v.get("nac_triplet")),
 # "with --publish-residues: do NOT retire the superseded entries"
 _add(["keep_superseded"], lambda v, s: _is_set(v.get("publish_residues")),
          "needs --publish-residues")
+# F990: around WHAT the closest waters are kept only means something when
+# some water is kept, and only with a NUMBER ('all' keeps every one).
+_add(["keep_water_mask"],
+         lambda v, s: _is_set(v.get("keep_water"))
+         and str(v.get("keep_water")).strip().lower() != "all",
+         "needs --keep-water N")
+# F994: the topology and the mask of an external reference that is not there
+# (`config._extra_reference` refuses them). `_on`, not `_is_set`: with
+# --analyses rmsf the reference itself does not apply either (F1012).
+_add(["extra_ref_parm", "extra_ref_mask"],
+         lambda v, s: _on(v, s, "extra_ref"), "needs --extra-ref")
 
 
 # F940: each clustering algorithm takes its OWN parameters. cpptraj silently
@@ -327,25 +350,43 @@ def _cluster_algorithm(v) -> str:
     return str(v.get("cluster_algorithm") or DEFAULT_ALGORITHM).lower()
 
 
-_add(["cluster_linkage", "cluster_epsilonplot"],
-         lambda v, s: _cluster_algorithm(v) == "hieragglo",
-         "needs --cluster-algorithm hieragglo")
-_add(["cluster_randompoint", "cluster_kseed", "cluster_maxit"],
-         lambda v, s: _cluster_algorithm(v) == "kmeans",
-         "needs --cluster-algorithm kmeans")
-_add(["cluster_minpoints", "cluster_kdist"],
-         lambda v, s: _cluster_algorithm(v) == "dbscan",
-         "needs --cluster-algorithm dbscan")
-_add(["cluster_noise", "cluster_choosepoints", "cluster_distancecut",
-          "cluster_densitycut", "cluster_gauss"],
-         lambda v, s: _cluster_algorithm(v) == "dpeaks",
-         "needs --cluster-algorithm dpeaks")
-_add(["cluster_epsilon"],
-         lambda v, s: _cluster_algorithm(v) != "kmeans",
-         "kmeans takes no epsilon")
-_add(["clusters"],
-         lambda v, s: _cluster_algorithm(v) in ("hieragglo", "kmeans"),
-         "dbscan and dpeaks find the number of clusters on their own")
+def _cluster_metric(v) -> str:
+    from .analysis.clustering import DEFAULT_METRIC
+    return str(v.get("cluster_metric") or DEFAULT_METRIC).lower()
+
+
+def _metrics_with_mass() -> tuple:
+    from .analysis.clustering import METRICS_WITH_MASS
+    return METRICS_WITH_MASS
+
+
+def _per_algorithm_rules() -> None:
+    """F1013: which algorithm takes which parameter is READ from
+    `clustering.OPTIONS`, the table `_check_belongs` aborts with. The window
+    used to repeat it by hand: the two said the same thing, and nothing kept
+    them that way."""
+    from .analysis import clustering as cl
+    every = set(cl.ALGORITHMS)
+    for o in cl.OPTIONS:
+        if set(o.algorithms) == every:      # every method takes it
+            continue
+        algorithms = tuple(o.algorithms)
+        _add([o.dest],
+             lambda v, s, a=algorithms: _cluster_algorithm(v) in a,
+             "needs --cluster-algorithm " + " or ".join(algorithms))
+
+
+_per_algorithm_rules()
+# F942: cpptraj documents `mass` only for the metrics of METRICS_WITH_MASS;
+# a distance-matrix RMSD does not take it (clustering._check_metric).
+_add(["cluster_mass"],
+         lambda v, s: _cluster_metric(v) in _metrics_with_mass(),
+         "cpptraj only documents `mass` for rms, srmsd and qrmsd")
+# F944: what puts the SIEVED frames back only means something if there is a
+# sieve (clustering._check_sieve)
+_add(["cluster_sieve_random", "cluster_sieve_restore", "cluster_repsilon"],
+         lambda v, s: _number(v.get("sieve"), 1) != 0,
+         "this run does not sieve (--sieve 0)")
 _add(["cluster_kseed"], lambda v, s: bool(v.get("cluster_randompoint")),
          "needs --cluster-randompoint")
 _add(["cluster_distancecut", "cluster_densitycut"],
@@ -360,6 +401,90 @@ _add(["cluster_repsilon"],
          lambda v, s: str(v.get("cluster_sieve_restore") or "")
          in ("sievetoframe", "sievetocentroid"),
          "needs --cluster-sieve-restore sievetoframe or sievetocentroid")
+
+
+# --------------------------------------------------------------------------- #
+# F1012: an option of 'analyze' only applies if ITS analysis runs              #
+# --------------------------------------------------------------------------- #
+# `s12_analyze` runs `_ana_<name>` only when <name> is in `--analyses`, so a
+# parameter that only that function reads does nothing when it is not asked
+# for. The list is parsed by the program's own code
+# (`analysis.constants.parse_analyses`), not by a copy of it here.
+def _analyses(v) -> set:
+    from .analysis.constants import ANALYSES, EXTRA, parse_analyses
+    try:
+        asked, _by_name = parse_analyses(v.get("analyses"))
+    except Exception:            # half typed: nothing is greyed out  # noqa: BLE001
+        return set(ANALYSES) | set(EXTRA)
+    return set(asked)
+
+
+def _wants(v, *names) -> bool:
+    return bool(_analyses(v).intersection(names))
+
+
+def _cluster_dests() -> list:
+    """Every flag of the clustering: the table of F940 plus the yes/no that
+    switches the clustering from the ligand to the backbone."""
+    from .analysis import clustering as cl
+    return [o.dest for o in cl.OPTIONS] + ["cluster_backbone"]
+
+
+_add(_cluster_dests(), lambda v, s: _wants(v, "cluster"),
+         "needs --analyses cluster")
+# analysis/masks.py: each selection declares which analyses emit the cpptraj
+# actions that read it
+_add(["no_fit_mass"], lambda v, s: _wants(v, "rmsd", "rmsf", "pca", "cluster"),
+         "no analysis of this run fits")
+_add(["pca_modes"], lambda v, s: _wants(v, "pca"), "needs --analyses pca")
+# analysis/energy.py is only reached through `_ana_mmgbsa`
+_add(["igb", "saltcon", "mmgbsa_interval", "mmgbsa_decomp",
+          "mmgbsa_extra_ligand"],
+         lambda v, s: _wants(v, "mmgbsa"), "needs --analyses mmgbsa")
+# `_ana_rmsd` is the one that reads the references (F994)
+_add(["rmsd_ref", "extra_ref"], lambda v, s: _wants(v, "rmsd"),
+         "needs --analyses rmsd")
+# config._natcontacts_cfg returns before reading them when there are no
+# groups; and giving the groups is what ASKS for the analysis
+_add(["nc_distance", "nc_resoffset"],
+         lambda v, s: _is_set(v.get("nc_groups")), "needs --nc-groups")
+
+
+def _mask_rules() -> None:
+    from .analysis import masks
+    for o in masks.OPTIONS:
+        if not o.analyses:
+            continue
+        names = tuple(o.analyses)
+        _add([o.dest], lambda v, s, n=names: _wants(v, *n),
+             "needs --analyses " + " or ".join(names))
+
+
+_mask_rules()
+
+
+# --------------------------------------------------------------------------- #
+# F1010/F1011: the grouped GPU screening                                       #
+# --------------------------------------------------------------------------- #
+# `--gpu-screen` is declared in the parser every subcommand shares, so it was
+# offered in all of them. What reads it:
+#   * `batch.batch_cmd`, which is where the grouped pass IS (`gpuscreen.plan`
+#     + `run`), and which aborts on a matrix of proteins (F964);
+#   * `s05_dock`, only to accept the poses a grouped pass already left (F960),
+#     which is reached from the batch itself and from a re-run of its systems.
+# `--gpu-batch-size` and `--gpu-mem-limit` are read ONLY by `gpuscreen.plan`
+# and `gpuscreen.run`: outside `batch` nothing looks at them, so they are
+# greyed there instead of going into a command where they do nothing.
+_add(["gpu_screen"], lambda v, s: _can(v, "gpu"),
+         "needs --dock-engine vina-gpu")
+_add(["gpu_screen"],
+         lambda v, s: not (_is_set(v.get("proteins_file"))
+                           or _is_set(v.get("proteins_dir"))),
+         "every protein is another receptor (F964): one batch per protein")
+_add(["gpu_batch_size", "gpu_mem_limit"], lambda v, s: s == "batch",
+         "only 'batch' groups the library")
+_add(["gpu_batch_size", "gpu_mem_limit"],
+         lambda v, s: _on(v, s, "gpu_screen"), "needs --gpu-screen")
 
 
 def _seeds_for(v) -> str | None:
@@ -407,6 +532,68 @@ DYNAMIC_DEFAULTS = {
 def _dt(v) -> str:
     from .s11_mdinputs import DEFAULT_DT_PS, HMR_DT_PS
     return str(HMR_DT_PS if v.get("hmr") else DEFAULT_DT_PS)
+
+
+def namespace(cs: list[Field], values: dict, sub: str):
+    """What the fields have, as argparse would hand it to the program.
+
+    F1014: with this the window can call the program's OWN validators instead
+    of repeating their conditions. A greyed-out field goes in as "not passed",
+    which is also what `argv_of` does with it, and a value that does not
+    convert goes in as None: the field itself is already marked in red by
+    `error_of` and the window is rebuilt on every keystroke."""
+    ns = argparse.Namespace()
+    act = active(cs, values, sub)
+    for c in cs:
+        raw = values.get(c.dest, "")
+        val = None
+        if c.kind == "bool":
+            val = bool(raw) and act.get(c.dest, True)
+        elif act.get(c.dest, True):
+            text = str(raw).strip()
+            try:
+                if not text:
+                    val = None
+                elif c.multi:
+                    val = shlex.split(text)
+                elif c.kind == "int":
+                    val = int(text)
+                elif c.kind == "float":
+                    val = float(text.replace(",", "."))
+                else:
+                    val = text
+            except ValueError:
+                val = None
+        setattr(ns, c.dest, val)
+    return ns
+
+
+def module_errors(cs: list[Field], values: dict, sub: str) -> list[str]:
+    """The aborts of the program itself, raised here instead of after hours.
+
+    The window does NOT re-implement them: it builds the namespace and calls
+    the same `build()` of each module the run calls (F940 clustering, F990
+    solvent, F992 imaging, F993/F995 masks) and `gpuscreen.check_flags`, which
+    F963 moved to the front of `batch` for exactly this reason. Only the first
+    line of each message is shown, which is the one that fits in the status
+    bar."""
+    ns = namespace(cs, values, sub)
+    checks = []
+    if "analyses" in {c.dest for c in cs}:            # the 'analyze' window
+        from .analysis import clustering, imaging, masks, solvent
+        checks += [clustering.build, solvent.build, imaging.build, masks.build]
+    if getattr(ns, "gpu_screen", False):
+        from . import gpuscreen
+        checks.append(gpuscreen.check_flags)
+    out = []
+    for check in checks:
+        try:
+            check(ns)
+        except PreflightError as e:
+            out.append(str(e).strip().splitlines()[0].strip())
+        except Exception:    # a half-typed value: the field says so  # noqa: BLE001, S110
+            pass
+    return out
 
 
 #: combinations the program rejects or that contradict each other
@@ -459,6 +646,30 @@ def cross_errors(cs: list[Field], values: dict, sub: str) -> list[str]:
             and not _is_set(v.get("membrane_ratio")) \
             and len([x for x in str(v.get("membrane")).split(":") if x.strip()]) > 1:
         out.append("--membrane with more than one lipid needs --membrane-ratio")
+    # ---- 'analyze': what depends on the analyses asked for ---------------- #
+    # These three aborts are the only ones of `analyze` the window cannot get
+    # by CALLING the module (they need the list of analyses, or the system):
+    # the condition is restated here next to the code it comes from.
+    if "analyses" in present:
+        # F990 guard (a), solvent.check_against_system: the kept waters would
+        # end up in the receptor `ante-MMPBSA.py` builds and their solvation
+        # would be counted twice
+        if is_given("keep_water") and "mmgbsa" in _analyses(v):
+            out.append("--keep-water with --analyses mmgbsa: MM/GBSA is an "
+                       "implicit solvent model and the kept waters would be "
+                       "counted twice (run them in two passes)")
+        # config._natcontacts_cfg: molechestra sets no default cut-off for
+        # nativecontacts (the cpptraj one leaves Q stuck near 1)
+        if is_given("nc_groups") and "nc_distance" in present \
+                and not _is_set(v.get("nc_distance")):
+            out.append("--nc-groups needs --nc-distance (the contact cut-off "
+                       "in A: there is no default that holds for any system)")
+        # F1001.3, config._build_cfg: cpptraj takes it as the offset of
+        # `trajin` and does not check it
+        if is_given("stride") and _number(v.get("stride"), 1) < 1:
+            out.append("--stride is 'one frame out of every N' and the "
+                       "smallest N is 1 (every frame)")
+    out += module_errors(cs, values, sub)
     return out
 
 
@@ -535,6 +746,32 @@ def default_from_help(help_text: str) -> str:
     return t.strip("'\"`.,").strip()
 
 
+#: F1012: options whose default the help does not spell out in a form
+#: `default_from_help` can read ("'start' (default, the structure of --ref)"),
+#: and which the program applies on every run. The VALUE is read from the
+#: module that applies it, never typed again here.
+_CODE_DEFAULTS: dict = {}
+
+
+def code_defaults() -> dict:
+    if not _CODE_DEFAULTS:
+        from .analysis import clustering as cl
+        from .analysis import imaging
+        from .analysis.config import DEFAULT_RMSD_REF
+        _CODE_DEFAULTS.update({
+            # ClusterCfg.metric / .fit, and linkage_keyword, which emits
+            # LINKAGES[linkage or DEFAULT_LINKAGE] on every hieragglo
+            "cluster_metric": cl.DEFAULT_METRIC,
+            "cluster_linkage": cl.DEFAULT_LINKAGE,
+            "cluster_fit": cl.FIT_MODES[0],
+            "cluster_algorithm": cl.DEFAULT_ALGORITHM,
+            # imaging.build: the anchor is measured unless 'none' or a mask
+            "autoimage_anchor": imaging.AUTO,
+            "rmsd_ref": DEFAULT_RMSD_REF,
+        })
+    return _CODE_DEFAULTS
+
+
 def shown_default(a: argparse.Action, kind: str) -> str | bool:
     """What the field shows when it opens: the argparse default if there is
     one; otherwise the one the help declares, ONLY if it is a valid value for
@@ -545,6 +782,8 @@ def shown_default(a: argparse.Action, kind: str) -> str | bool:
         return ""
     if a.default is None and a.dest in DEFAULTS:   # F371: the registry
         return _shown(a.dest)
+    if a.default is None and a.dest in code_defaults():
+        return str(code_defaults()[a.dest])
     if a.default is not None:
         if isinstance(a.default, (list, tuple)):
             return " ".join(map(str, a.default))
@@ -563,6 +802,10 @@ def shown_default(a: argparse.Action, kind: str) -> str | bool:
             continue
         return cand
     return ""
+
+
+#: titles argparse gives a group that nobody named
+_UNNAMED = {"options", "optional arguments", "positional arguments"}
 
 
 def _group_of(sp: argparse.ArgumentParser, a: argparse.Action) -> str:
@@ -596,9 +839,14 @@ def fields(parser: argparse.ArgumentParser, sub: str) -> list[Field]:
                      "file" if mv == "FILE" or _FILE_DEST.search(a.dest)
                      else None)
         own = a.dest not in common
+        # F1017: the subcommand's OWN options go in one block ("<sub>
+        # options"), unless its parser puts them in a group of its own, which
+        # is what 'analyze' does with its seventy-odd: then that group is the
+        # section, and the parser stays the single source of truth for it.
+        title = _group_of(sps[sub], a)
         out.append(Field(
             flag=longest, dest=a.dest, kind=kind,
-            group=(f"{sub} options" if own else _group_of(sps[sub], a)),
+            group=(f"{sub} options" if own and title in _UNNAMED else title),
             help=(a.help or "").replace("%%", "%"),
             choices=list(choices),
             initial=shown_default(a, kind) if not (
@@ -737,17 +985,23 @@ def command(argv: list[str]) -> str:
 
 
 def tabs(sub: str, cs: list[Field]) -> list[tuple[str, list[Field]]]:
-    """[(title, fields)]: Essentials (+ the subcommand's own options) first,
-    then one group per section in the parser's order."""
+    """[(title, fields)]: Essentials (+ the subcommand's own loose options)
+    first, then one section per group: the subcommand's own ones (F1017) and
+    then the common ones, each in the parser's order."""
     essentials = [c for d in ESSENTIALS for c in cs if c.dest == d]
-    own = [c for c in cs if c.own and c not in essentials]
-    used = {c.dest for c in essentials + own}
-    out = [("Essentials", essentials + own)] if essentials or own else []
+    loose = [c for c in cs if c.own and c.group == f"{sub} options"
+             and c not in essentials]
+    used = {c.dest for c in essentials + loose}
+    out = [("Essentials", essentials + loose)] if essentials or loose else []
     groups: dict[str, list[Field]] = {}
     for c in cs:
         if c.dest not in used:
             groups.setdefault(c.group, []).append(c)
-    for g, members in groups.items():
+    # the common parser's actions come FIRST in the subparser, so without this
+    # the subcommand's own sections would be at the bottom of the list
+    ordered = sorted(groups.items(),
+                     key=lambda kv: not any(c.own for c in kv[1]))
+    for g, members in ordered:
         title = g.split("(")[0].strip()
         title = title[:1].upper() + title[1:]
         title = TITLES.get(title, title)       # so that it fits in the list

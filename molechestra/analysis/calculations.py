@@ -8,12 +8,22 @@ REPLICA on purpose: if one replica goes wrong, the others are analysed anyway.
 from __future__ import annotations
 
 import logging
+from pathlib import Path
 from typing import TYPE_CHECKING
 
+from ..errors import StageError
 from . import clustering as _cluster
 from . import cpptraj as _cp
 from .constants import LIG_CONTACT_DISTANCE, PCA_VECS
-from .cpptraj import _header, _ref_tag, _rel, _trajin_all
+from .cpptraj import (
+    AVG_SET,
+    XTAL_TAG,
+    _header,
+    _ref_tag,
+    _rel,
+    _rmsd_ref_tag,
+    _trajin_all,
+)
 from .topology import _mask, _sanitise
 
 if TYPE_CHECKING:  # only for the type annotations
@@ -81,21 +91,40 @@ def _ana_rmsd(cfg: AnaCfg) -> None:
         of interest.
     """
     t = cfg.topo
+    m = cfg.masks
+    ref = _rmsd_ref_tag(cfg)
     for i in range(1, cfg.n_reps + 1):
         d = f"{_rel(cfg.data, cfg.work)}/rep{i}"
-        s = _header(cfg)
+        s = _header(cfg, extra_ref=True)
         s += f"trajin {_rel(cfg.strip_traj(i), cfg.work)}\n\n"
+        s += _average_pass(cfg)
         s += "# --- global fit on the backbone of the protein ---\n"
-        s += (f"rms bb {_ref_tag(cfg)} {t.mask_protein}@CA,C,N mass "
+        s += (f"rms bb {ref} {t.mask_protein}{m.fit}{m.mass} "
               f"out {d}_rmsd_bb.dat\n")
+        # F994: the same series against an EXTERNAL structure (a crystal),
+        # which has its own topology and its own numbering, so it carries its
+        # own <refmask>
+        if cfg.extra_ref is not None:
+            # `nomod` is NOT decoration (F998): `rms` without it rotates and
+            # translates the frame, and every `nofit` series below would then
+            # be measured in the frame of the crystal instead of the one the
+            # fit above left. MEASURED on CPPTRAJ V7.6.2: with this line
+            # fitting, `complejo` goes from 0.4148 to 0.4152 A on a system
+            # whose external reference is the system itself, and from 0 to
+            # 32.29 A when the reference is rotated 90 degrees. `nomod`
+            # ("calculate the best-fit RMSD without modifying the
+            # coordinates", `cpptraj help rms`) makes it order-independent.
+            s += (f"rms bb_xtal ref {XTAL_TAG} {t.mask_protein}{m.fit} "
+                  f"{cfg.extra_ref_mask or (t.mask_protein + m.fit)}"
+                  f"{m.mass} nomod out {d}_rmsd_bb.dat\n")
         # per chain, if there is more than one (a dimer moves differently in
         # each chain)
         if len(t.chains) > 1:
             for k, (start, end) in enumerate(t.chains, 1):
-                s += (f"rms bb_seg{k} {_ref_tag(cfg)} :{start}-{end}@CA,C,N "
+                s += (f"rms bb_seg{k} {ref} :{start}-{end}{m.fit} "
                       f"nofit out {d}_rmsd_bb.dat\n")
         s += "\n# --- the whole solute (heavy atoms) = 'complex' ---\n"
-        s += (f"rms complejo {_ref_tag(cfg)} {t.mask_solute}&!@H= nofit "
+        s += (f"rms complejo {ref} {t.mask_solute}{m.rmsd_atoms} nofit "
               f"out {d}_rmsd_complex.dat\n")
         s += ("\n# --- ligand and cofactor IN the frame of the protein "
               "(nofit) ---\n")
@@ -107,13 +136,15 @@ def _ana_rmsd(cfg: AnaCfg) -> None:
         # the system and in the receptor of the MM/GBSA, and this is what
         # says whether it stayed where it was put.
         for _rn, res, suffix in _ligand_series(t):
-            s += (f"rms ligando{suffix} {_ref_tag(cfg)} :{res}&!@H= nofit "
+            s += (f"rms ligando{suffix} {ref} :{res}{m.rmsd_atoms} nofit "
                   f"out {d}_rmsd_lig.dat\n")
         for k, res in enumerate(t.cofactor, 1):
             suffix = f"_{k}" if len(t.cofactor) > 1 else ""
-            s += (f"rms cofactor{suffix} {_ref_tag(cfg)} :{res}&!@H= nofit "
+            s += (f"rms cofactor{suffix} {ref} :{res}{m.rmsd_atoms} nofit "
                   f"out {d}_rmsd_lig.dat\n")
         s += "\n# --- compactness of the protein ---\n"
+        # `radgyr mass` is not a fit and does not follow --no-fit-mass: the
+        # radius of gyration IS defined with the masses (sum m_i r_i^2 / M).
         s += f"radgyr rog {t.mask_protein} mass out {d}_radgyr.dat\n"
         if cfg.site_residues:
             site = _mask(cfg.site_residues)
@@ -127,13 +158,72 @@ def _ana_rmsd(cfg: AnaCfg) -> None:
                 "# It goes at the end on purpose: 'rms' with fitting\n"
                 "# reorients the frame, so everything 'nofit' above has to be\n"
                 "# computed already.\n")
-            s += (f"rms sitio {_ref_tag(cfg)} {site}@CA,C,N mass "
+            s += (f"rms sitio {ref} {site}{m.fit}{m.mass} "
                   f"out {d}_rmsd_site.dat\n")
             for _rn, res, suffix in _ligand_series(t):
-                s += (f"rms ligando_sitio{suffix} {_ref_tag(cfg)} "
-                      f":{res}&!@H= nofit out {d}_rmsd_site.dat\n")
+                s += (f"rms ligando_sitio{suffix} {ref} "
+                      f":{res}{m.rmsd_atoms} nofit out {d}_rmsd_site.dat\n")
         s += "run\nquit\n"
         _cp._cpptraj(cfg, f"02_rmsd_rep{i}", s, tag=f"rmsd rep{i}")
+        if cfg.extra_ref is not None:
+            _check_extra_ref(cfg, Path(f"{cfg.data}/rep{i}_rmsd_bb.dat"),
+                             rep=i)
+
+
+def _check_extra_ref(cfg: AnaCfg, dat: Path, *, rep: int = 1) -> None:
+    """Did the series against the external reference actually come out? (F997)
+
+    MEASURED on CPPTRAJ V7.6.2: when the target mask and the reference mask
+    select a DIFFERENT number of atoms (`:1-20@CA` with 14 against
+    `:1-10@CA` with 7), cpptraj does not fail. It writes «Warning: Number of
+    atoms in target mask (14) does not equal number of atoms in reference
+    mask (7)» + «Setup incomplete for [rms]: Skipping», leaves the column out
+    of the data file and **returns 0**. Without this check, `--extra-ref`
+    with a mask that does not match would go by in silence and the report
+    would simply not have the series.
+    """
+    try:
+        head = dat.read_text(encoding="utf-8", errors="replace").split(
+            "\n", 1)[0]
+    except OSError:
+        head = ""
+    if "bb_xtal" in head:
+        return
+    raise StageError(
+        f"--extra-ref {cfg.extra_ref}: cpptraj did not compute the RMSD "
+        f"against that structure and it does NOT fail when it cannot "
+        f"(it returns 0 and leaves the column out). The usual reason is "
+        f"that the mask selects a different number of atoms in the "
+        f"system and in the reference: give the one of the reference "
+        f"with --extra-ref-mask (in ITS numbering). The log says how "
+        f"many atoms each one selected: "
+        f"{_rel(cfg.scripts, cfg.work)}/02_rmsd_rep{rep}.log")
+
+
+def _average_pass(cfg: AnaCfg) -> str:
+    """`--rmsd-ref average`: the first of the two passes (F994).
+
+    cpptraj has no `average` reference keyword. The documented way of fitting
+    to the average structure is to build it first and name it afterwards
+    (cpptraj.lyx, section `average`: "To create an average structure of atoms
+    named CA and then use it as a reference for an rms command in a
+    subsequent run"), with a `run` in between because the action does not
+    produce the set until the pass is over. The global motion is removed
+    before averaging, which the same section asks for: "typically one will
+    want to remove global rotational and translation movement prior to this
+    command by using e.g. the rms command".
+
+    The average is that of the replica the script is about: each one gets its
+    own, because each .in reads one replica.
+    """
+    if getattr(cfg, "rmsd_ref", "start") != "average":
+        return ""
+    t, m = cfg.topo, cfg.masks
+    return ("# --- pass 1: the AVERAGE structure of this replica, which is\n"
+            "# what the RMSD below is measured against (--rmsd-ref average)\n"
+            f"rms toavg_fit first {t.mask_protein}{m.fit}{m.mass}\n"
+            f"average crdset {AVG_SET}\n"
+            "run\n\n")
 
 
 # --------------------------------------------------------------------------- #
@@ -148,17 +238,21 @@ def _ana_rmsf(cfg: AnaCfg) -> None:
     the fluctuation. Hence the two passes (compute the average, then align
     against the average), which is the cpptraj idiom for this."""
     t = cfg.topo
+    m = cfg.masks
     for i in range(1, cfg.n_reps + 1):
         d = f"{_rel(cfg.data, cfg.work)}/rep{i}"
         s = _header(cfg, with_ref=False)
         s += f"trajin {_rel(cfg.strip_traj(i), cfg.work)}\n\n"
         s += "# pass 1: average structure\n"
-        s += f"rms first {t.mask_protein}@CA,C,N\n"
+        # F995: these two fits carry `mass` like every other fit of `analyze`.
+        # They did not until F995, with no criterion written anywhere.
+        s += f"rms first {t.mask_protein}{m.fit}{m.mass}\n"
         s += "average crdset PROMEDIO\n"
         s += "run\n\n"
         s += "# pass 2: fluctuation with respect to the average\n"
-        s += f"rms toavg ref PROMEDIO {t.mask_protein}@CA,C,N\n"
-        s += (f"atomicfluct out {d}_rmsf.dat {t.mask_protein}@CA byres\n")
+        s += f"rms toavg ref PROMEDIO {t.mask_protein}{m.fit}{m.mass}\n"
+        s += (f"atomicfluct out {d}_rmsf.dat {t.mask_protein}{m.rmsf} "
+              "byres\n")
         s += "run\nquit\n"
         _cp._cpptraj(cfg, f"03_rmsf_rep{i}", s, tag=f"rmsf rep{i}")
 
@@ -178,12 +272,13 @@ def _ana_pca(cfg: AnaCfg) -> None:
     project, and the last three are 'analysis' (they go after 'run', with
     runanalysis)."""
     t = cfg.topo
+    m = cfg.masks
     d = _rel(cfg.data, cfg.work)
-    mask = f"{t.mask_protein}@CA"
+    mask = f"{t.mask_protein}{m.pca}"
     s = _header(cfg)
     s += _trajin_all(cfg)
     s += "\n# align on the backbone and keep the coordinates in memory\n"
-    s += f"rms fit {_ref_tag(cfg)} {t.mask_protein}@CA,C,N mass\n"
+    s += f"rms fit {_ref_tag(cfg)} {t.mask_protein}{m.fit}{m.mass}\n"
     s += "createcrd CRD\n"
     s += "run\n\n"
     s += "# cartesian covariance matrix of the CA\n"
@@ -245,7 +340,8 @@ def _ana_cluster(cfg: AnaCfg) -> None:
     s = _header(cfg)
     s += _trajin_all(cfg)
     s += "\n# common frame: the protein aligned in every replica\n"
-    s += f"rms fit {_ref_tag(cfg)} {t.mask_protein}@CA,C,N mass\n"
+    s += (f"rms fit {_ref_tag(cfg)} {t.mask_protein}{cfg.masks.fit}"
+          f"{cfg.masks.mass}\n")
     s += "createcrd CRD\n"
     s += "run\n\n"
     # --extra-ligand (F325): the binding modes of the OTHER ligands of the set
@@ -496,9 +592,11 @@ def _ana_contacts(cfg: AnaCfg) -> None:
         d = f"{_rel(cfg.data, cfg.work)}/rep{i}"
         s = _header(cfg, with_ref=False)
         s += f"trajin {_rel(cfg.strip_traj(i), cfg.work)}\n\n"
+        atoms = cfg.masks.contact_atoms
         for rn in cfg.analytes:
             tag = t.series_tag(rn)
-            s += (f"nativecontacts {t.mask_of_ligand(rn)}&!@H= {around}&!@H= "
+            s += (f"nativecontacts {t.mask_of_ligand(rn)}{atoms} "
+                  f"{around}{atoms} "
                   f"byresidue distance {LIG_CONTACT_DISTANCE} \\\n"
                   f"  out {d}_contacts{tag}.dat "
                   f"resout {d}_contacts_res{tag}.dat\n")
@@ -522,7 +620,7 @@ def _ana_natcontacts(cfg: AnaCfg) -> None:
     Heavy atoms, as in 'contacts'. 'byresidue' is needed for 'resoffset' to act
     and for the resout per residue pair."""
     g = cfg.nc_groups
-    masks = " ".join(f"{_mask(x)}&!@H=" for x in g)
+    masks = " ".join(f"{_mask(x)}{cfg.masks.contact_atoms}" for x in g)
     ref = "ref [ini]" if cfg.ref is not None else "first"
     off = (f" resoffset {cfg.nc_resoffset}"
            if cfg.nc_resoffset is not None else "")

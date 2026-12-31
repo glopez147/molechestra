@@ -65,6 +65,10 @@ this list (never the other way round):
   constants    which analyses there are, what is solvent, thresholds
   topology     read the prmtop; cpptraj masks; parse pairs/triplets
   clustering   which clustering cpptraj runs and with what (the option table)
+  masks        which atoms each measurement uses (the mask table, F993)
+  solvent      what is done with the water: thrown away, kept, or the N
+               closest ones (F990)
+  imaging      the autoimage anchor (F992)
   config       AnaCfg: the configuration of the run (flags + state.json)
   fingerprint  what each cache was computed from (<cache>.source.json, F294)
   cpptraj      run cpptraj, strip the solvent, locate the site

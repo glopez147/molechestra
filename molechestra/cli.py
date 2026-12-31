@@ -34,7 +34,8 @@ from pathlib import Path
 
 from . import (STAGES, __version__, dockengines, dockparams, gpuscreen,
                s12_analyze)
-from .analysis import clustering
+from .analysis import clustering, imaging, masks
+from .analysis import config as analysis_config
 from . import export as export_mod
 from . import methods as methods_mod
 from .config import load_config, merge_config_into_args
@@ -1333,7 +1334,16 @@ def build_parser() -> argparse.ArgumentParser:
                     "the cpptraj .in files in analysis/cpptraj/ so that they "
                     "can be reviewed and re-run by hand, the raw data in "
                     "analysis/data/ and a report in analysis/SUMMARY.md.")
-    ana.add_argument("--analyses", default=None, metavar="LIST",
+    # F1017: 'analyze' has grown past seventy options of its own. They go in
+    # groups, which is what `--help` prints and what the window reads to make
+    # its sections (gui.tabs): one list of seventy is not a window.
+    ana_what = ana.add_argument_group("analyses and output")
+    ana_traj = ana.add_argument_group("trajectory: frames, water and imaging")
+    ana_atoms = ana.add_argument_group("atoms measured, fit and references")
+    ana_site = ana.add_argument_group("site, reaction and native contacts")
+    ana_clu = ana.add_argument_group("clustering of binding modes")
+    ana_nrg = ana.add_argument_group("PCA and MM/GBSA")
+    ana_what.add_argument("--analyses", default=None, metavar="LIST",
                      help="what to compute, comma-separated: "
                           f"{','.join(s12_analyze.ANALYSES)} | 'all' (default). "
                           "rmsd = receptor (fit) + ligand/cofactor (in the "
@@ -1349,63 +1359,158 @@ def build_parser() -> argparse.ArgumentParser:
                           "and is NOT a binding free energy; natcontacts = "
                           "native contacts Q between the residues of "
                           "--nc-groups)")
-    ana.add_argument("--traj", nargs="+", default=None, metavar="NC",
+    ana_what.add_argument("--traj", nargs="+", default=None, metavar="NC",
                      help="trajectories to analyse (default: rep*/md.nc of "
                           "the system directory)")
-    ana.add_argument("--analysis-dir", default=None, metavar="DIR",
+    ana_what.add_argument("--analysis-dir", default=None, metavar="DIR",
                      help="where to put the results (default: "
                           "<output>/analysis)")
-    ana.add_argument("--gamd-temp", dest="gamd_temp", type=float,
+    ana_what.add_argument("--gamd-temp", dest="gamd_temp", type=float,
                      default=None, metavar="K",
                      help="reweighting temperature (default: temp0 from "
                           "gamd.in)")
-    ana.add_argument("--stride", type=int, default=None, metavar="N",
+    ana_traj.add_argument("--stride", type=int, default=None, metavar="N",
                      help="use 1 in every N frames (default 1 = all). With "
                           "trajectories of tens of GB, 5 or 10 is enough for "
-                          "RMSD/RMSF and speeds everything up")
-    ana.add_argument("--start-frame", type=int, default=None, metavar="N",
-                     help="first frame to analyse (default 1)")
-    ana.add_argument("--stop-frame", default=None, metavar="N",
-                     help="last frame to analyse (default 'last'). Useful to "
-                          "discard the part of the trajectory after an event, "
-                          "e.g. a dissociation")
-    ana.add_argument("--ref", default=None, metavar="FILE|first",
+                          "RMSD/RMSF and speeds everything up. It is baked "
+                          "into the stripped trajectories: changing it "
+                          "strips them again")
+    ana_traj.add_argument("--start-frame", type=int, default=None, metavar="N",
+                     help="first frame to analyse (default 1), counted over "
+                          "the WHOLE replica: with --chunk-ns the pieces "
+                          "md.001.nc, md.002.nc... are numbered one after "
+                          "the other. It is baked into the stripped "
+                          "trajectories: changing it strips them again")
+    ana_traj.add_argument("--stop-frame", default=None, metavar="N",
+                     help="last frame to analyse (default 'last'), counted "
+                          "over the whole replica like --start-frame. Useful "
+                          "to discard the part of the trajectory after an "
+                          "event, e.g. a dissociation")
+    # ---- the solvent (F990): the water is kept or thrown away ----
+    ana_traj.add_argument("--keep-water", dest="keep_water", default=None,
+                     metavar="N|all",
+                     help="keep the water instead of stripping it: 'all' "
+                          "(nothing is stripped; it costs the whole size of "
+                          "the trajectory, and is what diffusion or gist "
+                          "need) or a number N (the N solvent molecules "
+                          "closest to the solute, cpptraj `closest`: a "
+                          "solvation shell, DIFFERENT molecules in each "
+                          "frame). By default every water and box ion goes, "
+                          "which is what has always run")
+    ana_traj.add_argument("--keep-water-mask", dest="keep_water_mask",
+                     default=None, metavar="MASK",
+                     help="around WHAT the N closest waters are kept "
+                          "(default: the whole solute). E.g. ':LIG' or "
+                          "':580,581' for the waters of the site. Only with "
+                          "--keep-water N")
+    # ---- imaging (F992): where the autoimage is anchored ----
+    ana_traj.add_argument("--autoimage-anchor", dest="autoimage_anchor",
+                     default=None, metavar="auto|none|MASK",
+                     help="region the autoimage centres on. 'auto' "
+                          "(default): cpptraj's own anchor (the entire first "
+                          "molecule) for a soluble single-chain system, and "
+                          "for a dimer or a membrane the protein residue "
+                          "MEASURED to be closest to the centre of mass of "
+                          "the solute, which is what the cpptraj manual "
+                          "recommends for a densely packed system. 'none' = "
+                          "always cpptraj's. Or a mask written out")
+    ana_traj.add_argument("--autoimage-mode", dest="autoimage_mode", default=None,
+                     choices=imaging.MODES,
+                     help="how the molecules that stay with the anchor are "
+                          "imaged: bydist (cpptraj's default, the image "
+                          "closest to the anchor) or byvec (the image "
+                          "closest to their orientation in the first frame; "
+                          "the manual says it may work better with "
+                          "membranes)")
+    ana_traj.add_argument("--autoimage-moveanchor", dest="autoimage_moveanchor",
+                     action="store_true",
+                     help="move the anchor point to the previous fixed "
+                          "molecule. cpptraj: \"only expected to work well "
+                          "when 'fixed' molecules that are sequential are "
+                          "also geometrically close\"; most useful in "
+                          "condensed systems such as membranes")
+    # ---- which atoms each analysis measures (F993) ----
+    for _o in masks.OPTIONS:
+        ana_atoms.add_argument(_o.flag, dest=_o.dest, default=None,
+                         metavar="|".join(masks.SHORTCUTS) + "|MASK",
+                         help=f"{_o.doc} (default '{_o.default}' = "
+                              f"'{_o.default_mask or 'every atom'}'). Used "
+                              f"in: {_o.used_in}")
+    ana_atoms.add_argument("--no-fit-mass", dest="no_fit_mass", action="store_true",
+                     help="do not mass-weight the superposition of the rms "
+                          "that fit (receptor, site, RMSF, PCA, clustering). "
+                          "By default they are weighted, which is the "
+                          "criterion of the project: a fit defines the frame "
+                          "and uses the mass distribution; a measurement "
+                          "(rms nofit) counts every atom once. It is NOT 'the "
+                          "old behaviour': before this flag existed the "
+                          "receptor, the site, the PCA and the clustering "
+                          "were already weighted and only the two passes of "
+                          "the RMSF were not, so this turns it off in all "
+                          "five. Either way it CHANGES the numbers")
+    # ---- what the RMSD is measured against (F994) ----
+    ana_atoms.add_argument("--rmsd-ref", dest="rmsd_ref", default=None,
+                     choices=analysis_config.RMSD_REFS,
+                     help="reference of the rmsd analysis: 'start' "
+                          "(default, the structure of --ref), 'average' (the "
+                          "average structure of each replica, cpptraj "
+                          "`average crdset` + `rms ref`), 'first' (the first "
+                          "frame) or 'previous' (each frame against the "
+                          "previous one)")
+    ana_atoms.add_argument("--extra-ref", dest="extra_ref", default=None,
+                     metavar="FILE",
+                     help="an EXTERNAL structure (e.g. a crystal) as one "
+                          "more RMSD series ('bb_xtal'), without touching "
+                          "the usual ones. It has its own numbering: give "
+                          "its topology with --extra-ref-parm unless it is a "
+                          "PDB/mol2, and its mask with --extra-ref-mask")
+    ana_atoms.add_argument("--extra-ref-parm", dest="extra_ref_parm", default=None,
+                     metavar="FILE",
+                     help="topology of --extra-ref (not needed for a "
+                          "PDB/mol2, which carries one)")
+    ana_atoms.add_argument("--extra-ref-mask", dest="extra_ref_mask", default=None,
+                     metavar="MASK",
+                     help="mask of --extra-ref in ITS numbering, matched "
+                          "against the one of the system (cpptraj `rms "
+                          "<mask> <refmask>`). Without it the same mask is "
+                          "used on both sides")
+    ana_atoms.add_argument("--ref", default=None, metavar="FILE|first",
                      help="RMSD reference structure (default: the system's "
                           "mini3.rst = the starting point of the dynamics; "
                           "'first' = the first frame of each replica)")
-    ana.add_argument("--lig-resname", default=None,
+    ana_site.add_argument("--lig-resname", default=None,
                      help="resname of the ligand in the topology (default: "
                           "the one the pipeline recorded, or LIG)")
-    ana.add_argument("--cof-resname", default=None,
+    ana_site.add_argument("--cof-resname", default=None,
                      help="resname of the cofactor in the topology (default: "
                           "the one the pipeline recorded)")
-    ana.add_argument("--reactive-pair", default=None, metavar="'RES@AT:RES@AT'",
+    ana_site.add_argument("--reactive-pair", default=None, metavar="'RES@AT:RES@AT'",
                      help="explicit pair(s) of the reaction coordinate: "
                           "'FAD@N5:LIG@C7' or 'NDP@C4N:LIG@C1'. If not passed, "
                           "it is built from --cof-reactive and --lig-reactive "
                           "(or from the ones the pipeline used)")
-    ana.add_argument("--nac-angle", dest="nac_angle", default=None,
+    ana_site.add_argument("--nac-angle", dest="nac_angle", default=None,
                      metavar="MIN[:MAX]",
                      help="angle range (degrees) of the NAC criterion, in "
                           "addition to the distance. '150' = 150-180 (hydride "
                           "transfer D-H...A); '90:130' = Burgi-Dunitz "
                           "trajectory. Needs --nac-triplet")
-    ana.add_argument("--nac-triplet", dest="nac_triplet", default=None,
+    ana_site.add_argument("--nac-triplet", dest="nac_triplet", default=None,
                      metavar="'RES@A:RES@B:RES@C'",
                      help="the three atoms of the NAC angle; measured at B. "
                           "E.g. 'NDP@C4N:NDP@H4N:LIG@C1'")
-    ana.add_argument("--nac-face", dest="nac_face", default=None,
+    ana_site.add_argument("--nac-face", dest="nac_face", default=None,
                      metavar="'RES@D:RES@C:RES@S1:RES@S2'",
                      help="prochiral face attacked: donor-acceptor dihedral "
                           "and two substituents of the acceptor. The SIGN "
                           "separates the two faces; the ratio between the NAC "
                           "populations of each one is what predicts the "
                           "stereoselectivity")
-    ana.add_argument("--nac-cutoff", type=float, default=None, metavar="A",
+    ana_site.add_argument("--nac-cutoff", type=float, default=None, metavar="A",
                      help="distance (A) below which the geometry is "
                           "considered productive; the %% of time below it is "
                           "reported (default 4.0)")
-    ana.add_argument("--site-radius", type=float, default=None, metavar="A",
+    ana_site.add_argument("--site-radius", type=float, default=None, metavar="A",
                      help="radius (A) that defines the binding site: residues "
                           "with some atom closer than this to the ligand in "
                           "the reference (default 5.0). The ligand RMSD is "
@@ -1413,110 +1518,110 @@ def build_parser() -> argparse.ArgumentParser:
                           "measures whether it moved inside the pocket "
                           "without counting the movement of the rest of the "
                           "protein")
-    ana.add_argument("--site-residues", default=None, metavar="'12-20,45'",
+    ana_site.add_argument("--site-residues", default=None, metavar="'12-20,45'",
                      help="site residues by hand (prmtop numbers), instead of "
                           "detecting them by distance")
-    ana.add_argument("--nc-groups", dest="nc_groups", default=None,
+    ana_site.add_argument("--nc-groups", dest="nc_groups", default=None,
                      metavar="'1-10/60-76'",
                      help="natcontacts: residues (prmtop numbers). One group "
                           "= contacts within it; two groups separated by '/' "
                           "= contacts between them. Native = present in the "
                           "reference (--ref). Giving it adds natcontacts to "
                           "--analyses")
-    ana.add_argument("--nc-distance", dest="nc_distance", type=float,
+    ana_site.add_argument("--nc-distance", dest="nc_distance", type=float,
                      default=None, metavar="A",
                      help="natcontacts: contact cutoff between heavy atoms. "
                           "MANDATORY: there is no default that works for any "
                           "question (cpptraj's, 7.0, counts mostly trivial "
                           "contacts)")
-    ana.add_argument("--nc-resoffset", dest="nc_resoffset", type=int,
+    ana_site.add_argument("--nc-resoffset", dest="nc_resoffset", type=int,
                      default=None, metavar="N",
                      help="natcontacts: ignore contacts between residues N or "
                           "fewer positions apart in the sequence (default: "
                           "cpptraj's, which only excludes those within the "
                           "same residue)")
-    ana.add_argument("--clusters", type=int, default=None, metavar="N",
+    ana_clu.add_argument("--clusters", type=int, default=None, metavar="N",
                      help="how many clusters to ask for (default 5). "
                           "hieragglo: stop when that many are left; kmeans: "
                           "how many are built. dbscan and dpeaks find the "
                           "number on their own and do NOT take it")
-    ana.add_argument("--sieve", type=int, default=None, metavar="N",
+    ana_clu.add_argument("--sieve", type=int, default=None, metavar="N",
                      help="clustering: cluster with 1 in every N frames and "
                           "assign the rest afterwards (default 10). Without "
                           "this the distance matrix does not fit in memory. "
                           "0 = every frame")
-    ana.add_argument("--cluster-backbone", action="store_true",
+    ana_clu.add_argument("--cluster-backbone", action="store_true",
                      help="besides the ligand, cluster the backbone "
                           "(conformational states of the protein)")
     # ---- which clustering, and the parameters of each one (F940-F944) ----
     # Every name and every default is the one of cpptraj; the table that
     # validates them and renders them is analysis/clustering.py.
-    ana.add_argument("--cluster-algorithm", dest="cluster_algorithm",
+    ana_clu.add_argument("--cluster-algorithm", dest="cluster_algorithm",
                      default=None, choices=clustering.ALGORITHMS,
                      help="clustering algorithm (default hieragglo, which is "
                           "also cpptraj's). hieragglo returns the number of "
                           "clusters you ask for; dbscan and dpeaks find how "
                           "many there are and label the rest as noise; "
                           "kmeans is the cheap one for a big set")
-    ana.add_argument("--cluster-linkage", dest="cluster_linkage",
+    ana_clu.add_argument("--cluster-linkage", dest="cluster_linkage",
                      default=None, choices=tuple(clustering.LINKAGES),
                      help="hieragglo: distance between two clusters - single "
                           "(nearest members), average (default) or complete "
                           "(farthest members)")
-    ana.add_argument("--cluster-epsilon", dest="cluster_epsilon", type=float,
+    ana_clu.add_argument("--cluster-epsilon", dest="cluster_epsilon", type=float,
                      default=None, metavar="X",
                      help="hieragglo: stop when the minimum distance between "
                           "clusters passes X (instead of --clusters); "
                           "dbscan: distance cutoff between points "
                           "(MANDATORY); dpeaks: radius of the local density "
                           "(MANDATORY). In A, with the chosen metric")
-    ana.add_argument("--cluster-epsilonplot", dest="cluster_epsilonplot",
+    ana_clu.add_argument("--cluster-epsilonplot", dest="cluster_epsilonplot",
                      action="store_true",
                      help="hieragglo: write number of clusters vs epsilon, "
                           "to choose where to cut")
-    ana.add_argument("--cluster-minpoints", dest="cluster_minpoints",
+    ana_clu.add_argument("--cluster-minpoints", dest="cluster_minpoints",
                      type=int, default=None, metavar="N",
                      help="dbscan: minimum number of points that form a "
                           "cluster (MANDATORY)")
-    ana.add_argument("--cluster-kdist", dest="cluster_kdist", type=int,
+    ana_clu.add_argument("--cluster-kdist", dest="cluster_kdist", type=int,
                      default=None, metavar="K",
                      help="dbscan: write the K-dist plot to choose minpoints "
                           "and epsilon. In that pass cpptraj clusters "
                           "NOTHING (Amber25 manual, p. 858)")
-    ana.add_argument("--cluster-randompoint", dest="cluster_randompoint",
+    ana_clu.add_argument("--cluster-randompoint", dest="cluster_randompoint",
                      action="store_true",
                      help="kmeans: randomise the initial points (cpptraj "
                           "recommends it)")
-    ana.add_argument("--cluster-kseed", dest="cluster_kseed", type=int,
+    ana_clu.add_argument("--cluster-kseed", dest="cluster_kseed", type=int,
                      default=None, metavar="N",
                      help="kmeans: seed of the random initial points")
-    ana.add_argument("--cluster-maxit", dest="cluster_maxit", type=int,
+    ana_clu.add_argument("--cluster-maxit", dest="cluster_maxit", type=int,
                      default=None, metavar="N",
                      help="kmeans: maximum number of iterations (cpptraj's "
                           "default: 100)")
-    ana.add_argument("--cluster-noise", dest="cluster_noise",
+    ana_clu.add_argument("--cluster-noise", dest="cluster_noise",
                      action="store_true",
                      help="dpeaks: treat every point within epsilon of "
                           "another cluster as noise")
-    ana.add_argument("--cluster-choosepoints", dest="cluster_choosepoints",
+    ana_clu.add_argument("--cluster-choosepoints", dest="cluster_choosepoints",
                      default=None, choices=clustering.CHOOSEPOINTS,
                      help="dpeaks: how the cluster centres are chosen. "
                           "Without it cpptraj only writes the decision graph "
                           "(density vs distance) and clusters nothing, which "
                           "is the recommended first pass")
-    ana.add_argument("--cluster-distancecut", dest="cluster_distancecut",
+    ana_clu.add_argument("--cluster-distancecut", dest="cluster_distancecut",
                      type=float, default=None, metavar="X",
                      help="dpeaks + choosepoints manual: minimum distance of "
                           "a centre, read off the decision graph")
-    ana.add_argument("--cluster-densitycut", dest="cluster_densitycut",
+    ana_clu.add_argument("--cluster-densitycut", dest="cluster_densitycut",
                      type=float, default=None, metavar="X",
                      help="dpeaks + choosepoints manual: minimum density of "
                           "a centre, read off the decision graph")
-    ana.add_argument("--cluster-gauss", dest="cluster_gauss",
+    ana_clu.add_argument("--cluster-gauss", dest="cluster_gauss",
                      action="store_true",
                      help="dpeaks: density with Gaussian kernels instead of "
                           "a discrete count")
-    ana.add_argument("--cluster-metric", dest="cluster_metric", default=None,
+    ana_clu.add_argument("--cluster-metric", dest="cluster_metric", default=None,
                      choices=clustering.METRICS,
                      help="distance between two frames: rms (default), srmsd "
                           "(symmetry-corrected: equivalent atoms of a phenyl "
@@ -1524,101 +1629,101 @@ def build_parser() -> argparse.ArgumentParser:
                           "(distance matrix) or qrmsd (quaternion, faster). "
                           "dme and qrmsd cannot measure WHERE the molecule "
                           "is: with them the clustering is conformational")
-    ana.add_argument("--cluster-mass", dest="cluster_mass",
+    ana_clu.add_argument("--cluster-mass", dest="cluster_mass",
                      action="store_true",
                      help="mass-weight the RMSD of the clustering")
-    ana.add_argument("--cluster-fit", dest="cluster_fit", default=None,
+    ana_clu.add_argument("--cluster-fit", dest="cluster_fit", default=None,
                      choices=clustering.FIT_MODES,
                      help="whether the frames are fitted before measuring. "
                           "auto (default) = the LIGAND without fitting "
                           "(binding modes: WHERE it sits) and the BACKBONE "
                           "with fitting (conformation). 'fit' on the ligand "
                           "clusters by its internal conformation")
-    ana.add_argument("--cluster-mask", dest="cluster_mask", default=None,
+    ana_clu.add_argument("--cluster-mask", dest="cluster_mask", default=None,
                      metavar="MASK",
                      help="cpptraj mask of the LIGAND clustering, instead of "
-                          "its heavy atoms (':5&!@H='). No blanks in it. "
+                          "its heavy atoms (':5&!@/H'). No blanks in it. "
                           "Only with one ligand in the site")
-    ana.add_argument("--cluster-bb-mask", dest="cluster_bb_mask",
+    ana_clu.add_argument("--cluster-bb-mask", dest="cluster_bb_mask",
                      default=None, metavar="ca|backbone|heavy|MASK",
                      help="atoms of the --cluster-backbone clustering: 'ca' "
                           "(default, @CA), 'backbone' (@CA,C,N), 'heavy' "
                           "(every heavy atom, side chains included) or a "
                           "cpptraj mask written out")
-    ana.add_argument("--cluster-include-h", dest="cluster_include_h",
+    ana_clu.add_argument("--cluster-include-h", dest="cluster_include_h",
                      action="store_true",
                      help="cluster the ligand WITH its hydrogens. By default "
                           "only the heavy atoms: the hydrogens mostly say "
                           "how the methyls rotate and dominate the RMSD")
-    ana.add_argument("--cluster-sieve-random", dest="cluster_sieve_random",
+    ana_clu.add_argument("--cluster-sieve-random", dest="cluster_sieve_random",
                      action="store_true",
                      help="take the sieved frames at random instead of every "
                           "Nth (a periodic sieve can beat against a periodic "
                           "motion)")
-    ana.add_argument("--cluster-sieve-seed", dest="cluster_sieve_seed",
+    ana_clu.add_argument("--cluster-sieve-seed", dest="cluster_sieve_seed",
                      type=int, default=None, metavar="N",
                      help=f"seed of the random sieving (default "
                           f"{clustering.SIEVE_SEED}; cpptraj's own is the "
                           "wall-clock time, which is not reproducible)")
-    ana.add_argument("--cluster-sieve-restore", dest="cluster_sieve_restore",
+    ana_clu.add_argument("--cluster-sieve-restore", dest="cluster_sieve_restore",
                      default=None, choices=clustering.RESTORE,
                      help="how a sieved frame is put back into a cluster: "
                           "closestcentroid (cpptraj's default for "
                           "hieragglo/kmeans), sievetocentroid (its default "
                           "for dbscan/dpeaks) or sievetoframe (slower and "
                           "more accurate)")
-    ana.add_argument("--cluster-repsilon", dest="cluster_repsilon",
+    ana_clu.add_argument("--cluster-repsilon", dest="cluster_repsilon",
                      type=float, default=None, metavar="X",
                      help="epsilon used to put the sieved frames back")
-    ana.add_argument("--cluster-bestrep", dest="cluster_bestrep",
+    ana_clu.add_argument("--cluster-bestrep", dest="cluster_bestrep",
                      default=None, choices=clustering.BESTREP,
                      help="how the representative frame of a cluster is "
                           "chosen: cumulative (cpptraj's default without "
                           "sieving), centroid (its default with sieving) or "
                           "cumulative_nosieve")
-    ana.add_argument("--cluster-savenreps", dest="cluster_savenreps",
+    ana_clu.add_argument("--cluster-savenreps", dest="cluster_savenreps",
                      type=int, default=None, metavar="N",
                      help="how many representatives per cluster are written "
                           "(cpptraj's default: 1)")
-    ana.add_argument("--cluster-pairwise-cache",
+    ana_clu.add_argument("--cluster-pairwise-cache",
                      dest="cluster_pairwise_cache", default=None,
                      choices=clustering.PAIRWISE_CACHE,
                      help="where the pairwise distance matrix lives: mem "
                           "(cpptraj's default), disk or none. 'disk' is what "
                           "lets a run without sieving finish")
-    ana.add_argument("--cluster-silhouette", dest="cluster_silhouette",
+    ana_clu.add_argument("--cluster-silhouette", dest="cluster_silhouette",
                      action="store_true",
                      help="silhouette per cluster and per frame: a cluster "
                           "entirely below the average means the clustering "
                           "is poor")
-    ana.add_argument("--cluster-pop-vs-time", dest="cluster_pop_vs_time",
+    ana_clu.add_argument("--cluster-pop-vs-time", dest="cluster_pop_vs_time",
                      action="store_true",
                      help="population of each cluster versus time (whether a "
                           "state is visited once or all along)")
-    ana.add_argument("--cluster-avgout", dest="cluster_avgout",
+    ana_clu.add_argument("--cluster-avgout", dest="cluster_avgout",
                      action="store_true",
                      help="average structure of each cluster, in PDB, next "
                           "to the representatives")
-    ana.add_argument("--pca-modes", type=int, default=None, metavar="N",
+    ana_nrg.add_argument("--pca-modes", type=int, default=None, metavar="N",
                      help="how many principal components to project "
                           "(default 3)")
-    ana.add_argument("--igb", type=int, default=None, metavar="N",
+    ana_nrg.add_argument("--igb", type=int, default=None, metavar="N",
                      help="GB model of the MM/GBSA: 1, 2 (default, OBC I), 5, "
                           "7 or 8. The Born radii are chosen automatically to "
                           "match (mbondi/mbondi2/bondi/mbondi3): mixing them "
                           "gives solvation energies of another model without "
                           "anything failing")
-    ana.add_argument("--saltcon", type=float, default=None, metavar="M",
+    ana_nrg.add_argument("--saltcon", type=float, default=None, metavar="M",
                      help="salt concentration of the MM/GBSA in molar "
                           "(default 0.150, the box's)")
-    ana.add_argument("--mmgbsa-interval", type=int, default=None, metavar="N",
+    ana_nrg.add_argument("--mmgbsa-interval", type=int, default=None, metavar="N",
                      help="use 1 in every N frames in the MM/GBSA (default "
                           "1). The frames are correlated: look at the block "
                           "averaging 'g' to choose it")
-    ana.add_argument("--mmgbsa-decomp", action="store_true",
+    ana_nrg.add_argument("--mmgbsa-decomp", action="store_true",
                      help="decompose the energy per residue (which residues "
                           "contribute to binding). It costs quite a lot more")
-    ana.add_argument("--analyze-ligand", dest="analyze_ligand", default=None,
+    ana_site.add_argument("--analyze-ligand", dest="analyze_ligand", default=None,
                      metavar="RESNAME|each",
                      help="--extra-ligand: WHICH ligand of the set the "
                           "analyses that measure ONE molecule are about "
@@ -1632,7 +1737,7 @@ def build_parser() -> argparse.ArgumentParser:
                           "site and no choice, molechestra ABORTS instead of "
                           "picking one: which molecule the number is about "
                           "cannot be guessed")
-    ana.add_argument("--mmgbsa-extra-ligand", dest="mmgbsa_extra_ligand",
+    ana_nrg.add_argument("--mmgbsa-extra-ligand", dest="mmgbsa_extra_ligand",
                      default=None, choices=["receptor", "ligand"],
                      help="--extra-ligand: on which side of the MM/GBSA dG "
                           "the OTHER ligands of the set go. 'receptor' "
@@ -1646,16 +1751,16 @@ def build_parser() -> argparse.ArgumentParser:
                           "ligand and molechestra does not invent one: whichever "
                           "is chosen is declared in params.json and in the "
                           "report")
-    ana.add_argument("--bootstrap", type=int, default=None, metavar="N",
+    ana_what.add_argument("--bootstrap", type=int, default=None, metavar="N",
                      help="bootstrap resamplings across replicas for the "
                           "confidence intervals (default 10000). The seed is "
                           "fixed, so the interval is reproducible")
-    ana.add_argument("--no-html", action="store_true",
+    ana_what.add_argument("--no-html", action="store_true",
                      help="do not write analysis/report.html (by default it "
                           "is written: it is SUMMARY.md with the figures "
                           "embedded, a single file that opens with a "
                           "double-click and can be sent by e-mail)")
-    ana.add_argument("--cpptraj", default=None, metavar="BIN",
+    ana_what.add_argument("--cpptraj", default=None, metavar="BIN",
                      help="cpptraj binary to use (default: cpptraj.OMP if "
                           "present, otherwise cpptraj)")
 

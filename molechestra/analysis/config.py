@@ -20,8 +20,11 @@ from ..context import Ctx
 from ..context import no_ligand as _no_ligand
 from ..errors import PreflightError, StageError
 from ..shell import which
-from . import clustering
+from . import clustering, imaging, masks, solvent
 from .clustering import ClusterCfg
+from .imaging import ImageCfg
+from .masks import MaskCfg
+from .solvent import WaterCfg
 from .constants import (
     ANALYSES,
     EXTRA,
@@ -29,9 +32,11 @@ from .constants import (
     NC_DISTANCE_CPPTRAJ,
     SINGLE_LIGAND_ANALYSES,
     SITE_RADIUS,
+    parse_analyses,
 )
 from .topology import (
     map_topology,
+    protein_molecules,
     parse_angle_range,
     parse_atom_tuples,
     parse_reactive_pairs,
@@ -140,10 +145,39 @@ class AnaCfg:
     #: F567: plateau of the xy area of a bilayer (analysis/bilayer.py); None
     #: for a system without a membrane
     bilayer: dict | None = None
+    #: F990: what is kept of the solvent (analysis/solvent.py). None = the
+    #: default, which strips it, and is what every direct construction gets.
+    water: WaterCfg | None = None
+    #: F992: the autoimage and its anchor (analysis/imaging.py)
+    image: ImageCfg | None = None
+    #: F993/F995: which atoms each analysis measures (analysis/masks.py)
+    masks: MaskCfg | None = None
+    #: the topology carries a lipid bilayer: it decides the autoimage anchor
+    membrane: bool = False
+    #: in how many MOLECULES of the prmtop the protein comes (None = it could
+    #: not be read). The default autoimage anchor is the first of them.
+    protein_molecules: int | None = None
+    #: F994: what the RMSD is measured against: start (the reference of
+    #: --ref, which is the default), average, first or previous
+    rmsd_ref: str = "start"
+    #: F994: an EXTERNAL structure (a crystal) as an extra RMSD series, with
+    #: its own topology and its own mask
+    extra_ref: Path | None = None
+    extra_ref_parm: Path | None = None
+    extra_ref_mask: str | None = None
 
     def __post_init__(self):
         self.trajs = [[t] if isinstance(t, (str, Path)) else list(t)
                       for t in self.trajs]
+        # ONE source of truth each, and a default that is what has always run:
+        # an AnaCfg built by hand (half the test suite does) behaves exactly
+        # as it did before F990-F995.
+        if self.water is None:
+            self.water = WaterCfg()
+        if self.image is None:
+            self.image = ImageCfg(spec=imaging.NONE, resolved=True)
+        if self.masks is None:
+            self.masks = MaskCfg()
         # ONE source of truth for the clustering (F940). Built here out of
         # `clusters`/`sieve` when nobody passed a ClusterCfg (that is how the
         # tests and any direct construction build one); otherwise the
@@ -404,28 +438,9 @@ def _build_cfg(ctx: Ctx, *, require_trajs: bool = True) -> AnaCfg:
     _note_structure_pose(ctx, ref)          # F840
 
     # ---- analyses asked for ----
-    # 'all' expands only to ANALYSES; those of EXTRA have to be named, but they
-    # can be combined ('all,mmgbsa')
-    asked = (getattr(a, "analyses", None) or "all").strip().lower()
-    wanted: set[str] = set()
-    by_name: set[str] = set()          # asked for one by one (not through 'all')
-    for tok in re.split(r"[,\s]+", asked):
-        if not tok:
-            continue
-        if tok in ("all", "todos", "todo"):
-            wanted.update(ANALYSES)
-        elif tok in ANALYSES or tok in EXTRA:
-            wanted.add(tok)
-            by_name.add(tok)
-        else:
-            raise PreflightError(
-                f"[analyze] analysis '{tok}' does not exist. Options: "
-                f"{', '.join(ANALYSES)}, or 'all'.\n"
-                f"  Outside 'all' (they have to be asked for by name): "
-                f"{', '.join(EXTRA)}.")
-    analyses = [x for x in ANALYSES + EXTRA if x in wanted]  # canonical order
-    if not analyses:
-        raise PreflightError("[analyze] --analyses ended up empty.")
+    # One parse, in `constants`, because the window asks it the same question
+    # to know which options apply (F1012).
+    analyses, by_name = parse_analyses(getattr(a, "analyses", None))
 
     binary = getattr(a, "cpptraj", None) or _pick_cpptraj()
 
@@ -433,13 +448,41 @@ def _build_cfg(ctx: Ctx, *, require_trajs: bool = True) -> AnaCfg:
     outdir = subdir(work, getattr(a, "analysis_dir", None), "analysis")
 
     # F940: the clustering, validated against the cpptraj table BEFORE
-    # anything runs (a parameter of the wrong algorithm aborts here)
+    # anything runs (a parameter of the wrong algorithm aborts here). Same
+    # for the solvent (F990), the imaging (F992) and the atom selections
+    # (F993): everything that can be decided without the topology is decided
+    # before a single cpptraj runs.
     cluster = clustering.build(a)
+    water = solvent.build(a)
+    image = imaging.build(a)
+    mask_cfg = masks.build(a)
+    rmsd_ref = str(getattr(a, "rmsd_ref", None) or DEFAULT_RMSD_REF)
+    if rmsd_ref not in RMSD_REFS:
+        raise PreflightError(
+            f"--rmsd-ref {rmsd_ref}: " + ", ".join(RMSD_REFS) + ".")
+    extra_ref, extra_ref_parm = _extra_reference(a)
+    if extra_ref is not None and "rmsd" not in analyses:
+        raise PreflightError(
+            f"[analyze] --extra-ref {extra_ref} without the rmsd analysis: "
+            f"the external structure is ONE MORE RMSD series ('bb_xtal'), so "
+            f"with --analyses {','.join(analyses)} it would be read and "
+            f"nothing would be measured against it.\n"
+            f"  Add rmsd to --analyses (or leave --analyses out, which runs "
+            f"all of them).")
+    raw_stride = getattr(a, "stride", None)
+    stride = int(raw_stride or 1)
+    if raw_stride is not None and int(raw_stride) < 1:
+        stride = int(raw_stride)
+    if stride < 1:
+        raise PreflightError(
+            f"[analyze] --stride {stride}: it is 'one frame out of every N' "
+            f"and the smallest N is 1 (every frame). cpptraj takes it as the "
+            f"offset of `trajin` and does not check it.")
 
     cfg = AnaCfg(
         work=work, outdir=outdir,
         prmtop=prmtop, trajs=trajs, ref=ref, analyses=analyses,
-        stride=int(getattr(a, "stride", None) or 1),
+        stride=stride,
         start=int(getattr(a, "start_frame", None)
                   or (gamd or {}).get("first_frame") or 1),
         stop=str(getattr(a, "stop_frame", None) or "last"),
@@ -464,7 +507,15 @@ def _build_cfg(ctx: Ctx, *, require_trajs: bool = True) -> AnaCfg:
         excluded_ligands=list(left_out),
         extra_lig_reactive=_extra_reactive(ctx, a, extra_ligs),
         no_html=bool(getattr(a, "no_html", False)),
+        water=water, image=image, masks=mask_cfg,
+        membrane=_is_bilayer(prmtop),
+        protein_molecules=protein_molecules(prmtop, topo),
+        rmsd_ref=rmsd_ref, extra_ref=extra_ref,
+        extra_ref_parm=extra_ref_parm,
+        extra_ref_mask=_extra_ref_mask(a),
     )
+    solvent.check_against_system(cfg.water, cfg.topo, analyses=cfg.analyses)
+    masks.announce(cfg.masks)
     _resolve_analytes(cfg, a)
     if cfg.igb not in mmgbsa.IGB_RADII:
         raise PreflightError(
@@ -508,6 +559,76 @@ def _build_cfg(ctx: Ctx, *, require_trajs: bool = True) -> AnaCfg:
     # --reactive-pair / --reaction already named the residues
     _check_the_analyte_was_chosen(cfg, a)
     return cfg
+
+
+#: what `--rmsd-ref` accepts. 'start' is the reference of `--ref` (the one
+#: that has always been used); the other three are cpptraj's own keywords
+#: (`help rms`: `first | reference | ref <name> | refindex <#> | previous |
+#: reftraj <name>`), plus the two-pass average of its `average` section.
+RMSD_REFS: tuple[str, ...] = ("start", "average", "first", "previous")
+
+#: the one that runs without `--rmsd-ref`: what `analyze` has always measured
+#: against. Named here so that the window can show it (F1012) instead of
+#: opening the field empty.
+DEFAULT_RMSD_REF = "start"
+
+#: formats cpptraj can read as a topology AND as coordinates, so an external
+#: reference in one of them needs no `--extra-ref-parm`
+SELF_DESCRIBING = (".pdb", ".mol2", ".cif", ".pdbqt", ".sdf")
+
+
+def _extra_reference(a) -> tuple:
+    """`--extra-ref` / `--extra-ref-parm` (F994): an EXTERNAL structure (a
+    crystal) measured as one more RMSD series.
+
+    It is not the same as `--ref`: that one is stripped with the system's own
+    topology and has to BE this system. An external structure has its own
+    numbering, so cpptraj needs its topology as well (`reference <filename>
+    ... [parm <name>]`)."""
+    spec = getattr(a, "extra_ref", None)
+    parm = getattr(a, "extra_ref_parm", None)
+    if not spec:
+        if parm or getattr(a, "extra_ref_mask", None):
+            raise PreflightError(
+                "[analyze] --extra-ref-parm / --extra-ref-mask describe the "
+                "external structure of --extra-ref, and this run has none.")
+        return None, None
+    path = Path(spec)
+    if not path.is_file():
+        raise PreflightError(f"[analyze] --extra-ref {path}: it is not there.")
+    if parm:
+        parm = Path(parm)
+        if not parm.is_file():
+            raise PreflightError(
+                f"[analyze] --extra-ref-parm {parm}: it is not there.")
+        return path, parm
+    if path.suffix.lower() not in SELF_DESCRIBING:
+        raise PreflightError(
+            f"[analyze] --extra-ref {path.name}: cpptraj needs a topology to "
+            "read a structure, and this format does not carry one.\n"
+            "  Pass it with --extra-ref-parm <prmtop|pdb>, or give the "
+            "reference as a PDB/mol2 (" + ", ".join(SELF_DESCRIBING) + ").")
+    return path, path
+
+
+def _extra_ref_mask(a) -> str | None:
+    """The mask of the external structure, in ITS numbering. cpptraj's `rms`
+    takes it as `<refmask>`: "Reference mask; if not specified, use
+    <mask>"."""
+    spec = getattr(a, "extra_ref_mask", None)
+    if not spec:
+        return None
+    return clustering._check_mask_shape(spec, "--extra-ref-mask")
+
+
+def _is_bilayer(prmtop: Path) -> bool:
+    """Does this topology carry a lipid bilayer? (F992: it decides whether
+    the autoimage anchor is measured.)"""
+    from .bilayer import _prmtop_is_bilayer
+    try:
+        return bool(_prmtop_is_bilayer(prmtop))
+    except (OSError, ValueError, StageError):
+        return False
 
 
 def _extra_reactive(ctx: Ctx, a, extra_ligs: list) -> dict:
@@ -642,14 +763,14 @@ def _native_contacts(cfg: AnaCfg, a) -> None:
                 f"--nc-groups '{spec}': group {k} ended up empty.")
         groups.append(g)
     nres = len(cfg.topo.resnames)
-    solvent = set(cfg.topo.solvent)
+    solvent_res = set(cfg.topo.solvent)
     for g in groups:
         outside = [r for r in g if r < 1 or r > nres]
         if outside:
             raise PreflightError(
                 f"--nc-groups: residue {outside[0]} does not exist (the prmtop "
                 f"has {nres}).")
-        water = [r for r in g if r in solvent]
+        water = [r for r in g if r in solvent_res]
         if water:
             raise PreflightError(
                 f"--nc-groups: residue {water[0]} "

@@ -32,7 +32,9 @@ def test_code_fingerprint_includes_subpackages():
 def test_analysis_pieces_have_no_circular_imports():
     """Each module in analysis/ only uses those ABOVE it in this order (the
     map in the s12_analyze.py docstring)."""
-    order = ["legacy_keys", "constants", "topology", "clustering", "config", "fingerprint", "cpptraj",
+    order = ["legacy_keys", "constants", "topology", "clustering",
+             "masks", "solvent", "imaging",
+             "config", "fingerprint", "cpptraj",
              "calculations", "energy", "summary", "report"]
     for i, m in enumerate(order):
         tree = ast.parse((PKG / "analysis" / f"{m}.py").read_text(

@@ -135,7 +135,7 @@ def test_f325_the_rmsd_of_every_ligand_of_the_set_is_computed(tmp_path,
     calculations._ana_rmsd(cfg)
     txt = "\n".join(scripts.values())
     assert "rms ligando_ETH" in txt
-    assert ":7&!@H= nofit" in txt
+    assert ":7&!@/H nofit" in txt
 
 
 def test_f325_mmgbsa_declares_on_which_side_the_extra_ligand_went(tmp_path):

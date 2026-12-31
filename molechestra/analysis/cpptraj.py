@@ -11,9 +11,10 @@ import re
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from ..errors import StageError
+from ..errors import PreflightError, StageError
 from ..paths import legacy
 from ..shell import run_script
+from . import imaging, solvent
 from .constants import SITE_MIN_RES
 from .fingerprint import file_sig, forget, stale_reason, write_fingerprint
 from .topology import _res_name, parse_mask_residues, parse_residue_list
@@ -403,16 +404,25 @@ def _parm_for_cpptraj(cfg: AnaCfg) -> Path:
 
 
 def _prep_stripped(cfg: AnaCfg) -> None:
-    """Topology and reference without solvent.
+    """Topology and reference without solvent (or with the water that was
+    asked for, F990).
 
-    The stripped system is always what is worked on: 95 % of the atoms are
-    water and none of these metrics uses it. An 18 GB trajectory comes down to
-    ~1 GB and everything that follows is much faster.
+    By default the stripped system is what is worked on: 95 % of the atoms are
+    water and none of those metrics uses it. An 18 GB trajectory comes down to
+    ~1 GB and everything that follows is much faster. `--keep-water` keeps all
+    of it, or the N closest molecules (`analysis/solvent.py`).
 
     Both are cached with the fingerprint of their source (F294): a prmtop or a
-    reference regenerated after the first `analyze` redoes them."""
+    reference regenerated after the first `analyze` redoes them, and so does a
+    change of the solvent or of the imaging, which make another trajectory out
+    of the same frames (F991/F992)."""
+    _resolve_anchor(cfg)
+    solvent.announce(cfg.water, cfg.topo)
+    imaging.announce(cfg.image)
     strip = cfg.topo.mask_strip
-    src = {"prmtop": file_sig(cfg.prmtop, cfg.work), "strip_mask": strip}
+    src = {"prmtop": file_sig(cfg.prmtop, cfg.work), "strip_mask": strip,
+           **solvent.source(cfg.water, cfg.topo),
+           **imaging.source(cfg.image)}
     redo = cfg.force or not cfg.strip_prmtop.exists()
     if not redo and _stripped_with_other_mask(cfg):
         cfg.redo_stripped = True
@@ -428,22 +438,26 @@ def _prep_stripped(cfg: AnaCfg) -> None:
     else:
         if not strip:
             LOG.info("analyze: the topology has no solvent to strip.")
-        LOG.info("analyze: generating the topology without solvent (%s)",
-                 strip or "nothing")
-        script = (f"parm {_rel(_parm_for_cpptraj(cfg), cfg.work)}\n"
-                  + (f"parmstrip {strip}\n" if strip else "")
-                  + f"parmwrite out {_rel(cfg.strip_prmtop, cfg.work)}\n"
-                  "quit\n")
+        LOG.info("analyze: generating the analysis topology (solvent: %s)",
+                 solvent.describe(cfg.water, cfg.topo))
         forget(cfg.strip_prmtop)
-        _cpptraj(cfg, "00_topology", script)
+        _cpptraj(cfg, "00_topology", _topology_script(cfg))
         write_fingerprint(cfg.strip_prmtop, src)
 
     _detect_ntwprt(cfg)
+    if cfg.water.keeps_water and cfg.traj_without_solvent:
+        raise PreflightError(
+            "[analyze] --keep-water: these trajectories were written with "
+            "ntwprt (solute only), so there is no water in them to keep.\n"
+            "  The water of a run has to be saved while the MD runs; a "
+            "trajectory without it cannot get it back.")
 
     if cfg.ref is None:
         return
     src_ref = {"reference": file_sig(cfg.ref, cfg.work),
-               "prmtop": file_sig(cfg.prmtop, cfg.work), "strip_mask": strip}
+               "prmtop": file_sig(cfg.prmtop, cfg.work), "strip_mask": strip,
+               **solvent.source(cfg.water, cfg.topo),
+               **imaging.source(cfg.image)}
     if (cfg.strip_ref.exists() and not cfg.force
             and not cfg.redo_stripped):
         reason = stale_reason(cfg.strip_ref, src_ref)
@@ -453,16 +467,188 @@ def _prep_stripped(cfg: AnaCfg) -> None:
             return
         LOG.warning("analyze: %s is not reused: %s. Stripping the reference "
                     "again.", cfg.strip_ref.name, reason)
-    LOG.info("analyze: stripping the reference %s", cfg.ref.name)
+    LOG.info("analyze: preparing the reference %s", cfg.ref.name)
     script = (f"parm {_rel(_parm_for_cpptraj(cfg), cfg.work)}\n"
               f"trajin {_rel(cfg.ref, cfg.work)}\n"
-              "autoimage\n"
-              + (f"strip {strip}\n" if strip else "")
+              + imaging.line(cfg.image)
+              + solvent.trajectory_actions(cfg.water, cfg.topo)
               + f"trajout {_rel(cfg.strip_ref, cfg.work)} restart\n"
               "run\nquit\n")
     forget(cfg.strip_ref)
     _cpptraj(cfg, "00_reference", script)
     write_fingerprint(cfg.strip_ref, src_ref)
+
+
+def _topology_script(cfg: AnaCfg) -> str:
+    """The .in that writes the analysis topology.
+
+    `parmstrip` works on the topology alone, but `closest` is an action on
+    COORDINATES: its topology is only written while a frame is being read
+    (`parmout`, cpptraj.lyx section `closest`). So with `--keep-water N` this
+    step reads ONE frame -the reference, or the first of the first replica-
+    and writes the topology of solute + N waters that every later pass uses.
+    """
+    head = f"parm {_rel(_parm_for_cpptraj(cfg), cfg.work)}\n"
+    if not solvent.needs_a_frame_for_the_topology(cfg.water):
+        return (head + solvent.parm_actions(cfg.water, cfg.topo)
+                + f"parmwrite out {_rel(cfg.strip_prmtop, cfg.work)}\n"
+                "quit\n")
+    frame = _one_frame(cfg)
+    if frame is None:
+        raise StageError(
+            "[analyze] --keep-water N needs one frame to write the topology "
+            "of the kept system, and there is neither a reference nor a "
+            "trajectory to read it from.")
+    return (head + f"trajin {_rel(frame, cfg.work)} 1 1\n"
+            + imaging.line(cfg.image)
+            + solvent.trajectory_actions(
+                cfg.water, cfg.topo,
+                parmout=_rel(cfg.strip_prmtop, cfg.work))
+            + "run\nquit\n")
+
+
+def _one_frame(cfg: AnaCfg):
+    """A single frame of this system: the reference, or the first one of the
+    first replica when the run has no reference (`--ref first`)."""
+    if cfg.ref is not None:
+        return cfg.ref
+    if cfg.trajs and cfg.trajs[0]:
+        return cfg.trajs[0][0]
+    return None
+
+
+# --------------------------------------------------------------------------- #
+# The autoimage anchor (F992)                                                  #
+# --------------------------------------------------------------------------- #
+def _resolve_anchor(cfg: AnaCfg) -> None:
+    """Fills in `cfg.image.anchor` when it was left to `auto`.
+
+    The manual recommends, for the systems where the default anchor (the
+    entire first molecule) may not be appropriate, "a small region which
+    should lie near the center of your system". WHICH residue that is, is a
+    geometric fact of each system: it is measured, not guessed."""
+    ic = cfg.image
+    if ic.resolved:
+        return
+    ic.resolved = True
+    why = imaging.wants_a_measured_anchor(
+        cfg.topo, membrane=cfg.membrane,
+        protein_molecules=cfg.protein_molecules)
+    if not why:
+        ic.reason = ("cpptraj's default (the entire first molecule): one "
+                     "soluble chain, which the manual calls sufficient for "
+                     "most cases")
+        return
+    res = _central_residue(cfg)
+    if res is None:
+        LOG.warning(
+            "analyze: %s, and the cpptraj manual recommends anchoring the "
+            "autoimage on a small central region; the central residue could "
+            "NOT be measured, so the imaging stays on cpptraj's default (the "
+            "entire first molecule). Pass one with --autoimage-anchor.", why)
+        ic.reason = "could not be measured; cpptraj's default"
+        return
+    ic.anchor = f":{res}"
+    ic.reason = (f"measured: {_res_name(cfg, res)} is the protein residue "
+                 f"closest to the centre of mass of the protein, and {why}")
+    LOG.info("analyze: autoimage anchored on %s (%s). cpptraj manual, "
+             "`autoimage`: for a densely packed system \"it is recommended "
+             "to choose as the anchor a small region which should lie near "
+             "the center of your system\".", _res_name(cfg, res), why)
+
+
+def _central_residue(cfg: AnaCfg) -> int | None:
+    """The protein residue closest to the centre of mass of the protein.
+
+    One cpptraj pass over ONE frame: a default `autoimage` puts the solute
+    back together (without it the centre of mass of a solute split by the
+    periodic boundary is meaningless) and then one `distance` per protein
+    residue measures it against the whole solute. cpptraj's `distance`
+    measures between centres of mass unless `geom` is given, so each number
+    is residue-COM to solute-COM.
+
+    It is cached with the fingerprint of the frame it was measured on
+    (F294): another reference, or a re-simulated rep1, measures it again."""
+    t = cfg.topo
+    frame = _one_frame(cfg)
+    if frame is None or not t.protein:
+        return None
+    cache = cfg.data / "anchor.dat"
+    src = {"frame": file_sig(frame, cfg.work), "protein": t.mask_protein}
+    if cache.exists() and not cfg.force and not stale_reason(cache, src):
+        res = _read_anchor(cache)
+        if res is not None:
+            LOG.info("analyze: cached autoimage anchor (%s)", cache.name)
+            return res[0]
+    out = _rel(cache, cfg.work)
+    script = (f"parm {_rel(_parm_for_cpptraj(cfg), cfg.work)}\n"
+              f"trajin {_rel(frame, cfg.work)} 1 1\n"
+              "autoimage\n"
+              # `noimage`: with a solute that came out whole it changes
+              # nothing, and with one broken by the periodic boundary it lets
+              # the distances come out absurd instead of hiding them behind
+              # the minimum image (scientific review, 2026-12-30)
+              + "".join(f"distance a_{r} {t.mask_protein} :{r} noimage "
+                        f"out {out}\n" for r in t.protein)
+              # the sanity check of the measurement: for a compact body there
+              # is always a residue within its radius of gyration of the
+              # centre of mass. If the nearest one is further away, the frame
+              # that was measured has the protein in pieces and the centre of
+              # mass is in the middle of nothing
+              + f"radgyr rog {t.mask_protein} mass out {out}\n"
+              + "run\nquit\n")
+    forget(cache)
+    _cpptraj(cfg, "00a_anchor", script, tag="autoimage anchor")
+    read = _read_anchor(cache)
+    if read is None:
+        return None
+    res, near, far, rog = read
+    if rog is not None and near > rog:
+        LOG.warning(
+            "analyze: the autoimage anchor could NOT be measured: the "
+            "nearest protein residue to the centre of mass is %.1f A away "
+            "and the radius of gyration of the protein is only %.1f A, so "
+            "in the frame that was measured (%s) the protein is not in one "
+            "piece and its centre of mass means nothing. Leaving cpptraj's "
+            "own anchor; pass --autoimage-anchor ':<residue>' if you know "
+            "which region is at the centre.", near, rog, frame.name)
+        return None
+    LOG.info("analyze: anchor measured on %s: the nearest protein residue is "
+             "%.1f A from the centre of mass of the protein and the farthest "
+             "is %.1f A (radius of gyration %.1f A).", frame.name, near, far,
+             rog if rog is not None else float("nan"))
+    write_fingerprint(cache, src)
+    return res
+
+
+def _read_anchor(path: Path):
+    """The one-row table of `_central_residue`.
+
+    -> (residue, nearest distance, farthest distance, radius of gyration) or
+    None if the file is not the table that was expected. `rog` is None when
+    the column is not there (a cache written before the check existed)."""
+    try:
+        lines = [ln for ln in path.read_text(encoding="utf-8",
+                                             errors="replace").splitlines()
+                 if ln.strip()]
+    except OSError:
+        return None
+    if len(lines) < 2 or not lines[0].lstrip().startswith("#"):
+        return None
+    names = lines[0].lstrip("#").split()[1:]       # the first one is Frame
+    try:
+        values = [float(x) for x in lines[1].split()[1:]]
+    except ValueError:
+        return None
+    cols = dict(zip(names, values))
+    pairs = sorted((v, n) for n, v in cols.items() if n.startswith("a_"))
+    if not pairs:
+        return None
+    try:
+        res = int(pairs[0][1][2:])
+    except ValueError:
+        return None
+    return res, pairs[0][0], pairs[-1][0], cols.get("rog")
 
 
 def _stripped_with_other_mask(cfg: AnaCfg) -> bool:
@@ -473,6 +659,11 @@ def _stripped_with_other_mask(cfg: AnaCfg) -> bool:
     repeated the mistake or left the analysis without the metal without saying
     so."""
     from .. import prmtop as prmtop_io
+    if cfg.water.mode == solvent.KEEP_CLOSEST:
+        # how many atoms a kept water has depends on the model (3 for TIP3P,
+        # 4 for TIP4P): it is not counted here. The fingerprint of F991
+        # already redoes the topology when the water choice changes.
+        return False
     try:
         pointers = prmtop_io.residue_pointers(cfg.prmtop)
         n_full = prmtop_io.natom(cfg.prmtop)
@@ -482,8 +673,9 @@ def _stripped_with_other_mask(cfg: AnaCfg) -> bool:
     if len(pointers) != len(cfg.topo.resnames):
         return False
     bounds = pointers + [n_full + 1]
+    stripped = [] if cfg.water.mode == solvent.KEEP_ALL else cfg.topo.solvent
     n_expected = n_full - sum(bounds[i] - bounds[i - 1]
-                              for i in cfg.topo.solvent)
+                              for i in stripped)
     if n_old == n_expected:
         return False
     LOG.warning("analyze: the strip.prmtop that was there has %d atoms and "
@@ -531,13 +723,14 @@ def _detect_ntwprt(cfg: AnaCfg) -> None:
 
 
 def _strip_trajs(cfg: AnaCfg) -> None:
-    """One trajectory without solvent per replica, with the stride asked for.
+    """One trajectory per replica, with the solvent and the stride asked for.
 
     autoimage BEFORE strip: if the solute crossed the edge of the box, it has to
     be rebuilt using the box information, which is lost when the water is thrown
-    away.
+    away. cpptraj works the same way ("When a frame is modified by an Action,
+    it is modified for every Action that follows", cpptraj.lyx), and its own
+    examples put `autoimage` right after `trajin`.
     """
-    strip = cfg.topo.mask_strip
     for i, parts in enumerate(cfg.trajs, 1):
         dst = cfg.strip_traj(i)
         src = strip_source(cfg, parts)
@@ -562,25 +755,22 @@ def _strip_trajs(cfg: AnaCfg) -> None:
             LOG.info("analyze: stripping rep%d (%d chunk(s), %.1f GB -> "
                      "stride %d). This takes a while.", i, len(parts),
                      size / 1e9, cfg.stride)
-        # One 'trajin' per chunk: with --chunk-ns a replica is md.001.nc,
-        # md.002.nc, ... and cpptraj concatenates them in the order it is given
-        # them. --start-frame/--stop-frame apply to EACH chunk, because cpptraj
-        # numbers the frames per file; with a single chunk -the normal case- it
-        # is exactly what it was before.
-        trajin = "".join(
-            f"trajin {_rel(t, cfg.work)} {cfg.start} {cfg.stop} {cfg.stride}\n"
-            for t in parts)
+        trajin = _trajin_lines(cfg, parts, rep=i)
         # With ntwprt the trajectory carries only the solute, so it has to be
         # loaded with the STRIPPED topology (with the full one cpptraj aborts
         # over the atom count) and there is nothing to strip. The box is written
         # though, so autoimage still works.
         parm = (cfg.strip_prmtop if cfg.traj_without_solvent
                 else _parm_for_cpptraj(cfg))
-        to_strip = "" if cfg.traj_without_solvent else strip
+        actions = ("" if cfg.traj_without_solvent
+                   else solvent.trajectory_actions(
+                       cfg.water, cfg.topo,
+                       closestout=_rel(cfg.data / f"closest_rep{i}.dat",
+                                       cfg.work)))
         script = (f"parm {_rel(parm, cfg.work)}\n"
                   + trajin
-                  + "autoimage\n"
-                  + (f"strip {to_strip}\n" if to_strip else "")
+                  + imaging.line(cfg.image)
+                  + actions
                   + f"trajout {_rel(dst, cfg.work)} netcdf\n"
                   "run\nquit\n")
         forget(dst)
@@ -594,12 +784,109 @@ def _strip_trajs(cfg: AnaCfg) -> None:
 
 def strip_source(cfg: AnaCfg, parts: list) -> dict:
     """Everything a stripped replica depends on (F294): its md.nc chunks, the
-    topology, the solvent mask and the frame selection."""
+    topology, the solvent mask, the frame selection and -since F991/F992- the
+    solvent and imaging choices, which make a DIFFERENT trajectory out of the
+    same frames.
+
+    The two new pieces are empty for a default run on purpose: adding a key
+    would declare every `rep*_strip.nc` on disk stale and re-strip 18 GB for
+    nothing."""
     return {"trajectory": [file_sig(t, cfg.work) for t in parts],
             "prmtop": file_sig(cfg.prmtop, cfg.work),
             "strip_mask": cfg.topo.mask_strip,
             "without_solvent": cfg.traj_without_solvent,
-            "start": cfg.start, "stop": cfg.stop, "stride": cfg.stride}
+            "start": cfg.start, "stop": cfg.stop, "stride": cfg.stride,
+            **solvent.source(cfg.water, cfg.topo),
+            **imaging.source(cfg.image)}
+
+
+# --------------------------------------------------------------------------- #
+# Which frames are read (F996)                                                 #
+# --------------------------------------------------------------------------- #
+def _trajin_lines(cfg: AnaCfg, parts: list, *, rep: int) -> str:
+    """The `trajin` of one replica, with --start-frame/--stop-frame applied to
+    the replica AS A WHOLE.
+
+    With `--chunk-ns` a replica is md.001.nc + md.002.nc + ..., and cpptraj
+    numbers the frames of EACH file from 1 ("trajin <filename> [<start>
+    [<stop> | last] [<offset>]]"), so one window per file is needed. Until
+    F996 the same window was given to every chunk: `--start-frame 100` threw
+    away the first 100 frames of each piece, and `--stride 10` restarted its
+    lattice at every cut, which made the spacing between the kept frames
+    uneven across the boundary. The number of frames of each chunk is read
+    from the NetCDF header (`netcdf_frames`); when it cannot be read the old
+    per-chunk behaviour stays and it is SAID."""
+    stop = None if str(cfg.stop).strip().lower() in ("", "last") \
+        else int(cfg.stop)
+    if len(parts) == 1:
+        n = netcdf_frames(parts[0])
+        if n is not None and int(cfg.start) > n:
+            raise PreflightError(
+                f"[analyze] --start-frame {cfg.start}: rep{rep} has {n} "
+                f"frames, so that window leaves nothing to analyse.")
+        return (f"trajin {_rel(parts[0], cfg.work)} {cfg.start} {cfg.stop} "
+                f"{cfg.stride}\n")
+    counts = [netcdf_frames(t) for t in parts]
+    windows = (chunk_windows(counts, cfg.start, stop, cfg.stride)
+               if all(c for c in counts) else None)
+    if windows is None:
+        if cfg.start != 1 or stop is not None or cfg.stride != 1:
+            LOG.warning(
+                "analyze: rep%d comes in %d chunks and the number of frames "
+                "of at least one of them cannot be read, so --start-frame / "
+                "--stop-frame / --stride are applied to EACH CHUNK and not "
+                "to the replica as a whole.", rep, len(parts))
+        return "".join(
+            f"trajin {_rel(t, cfg.work)} {cfg.start} {cfg.stop} "
+            f"{cfg.stride}\n" for t in parts)
+    if cfg.start != 1 or stop is not None or cfg.stride != 1:
+        LOG.info("analyze: rep%d: frames %s-%s (of %d, over the %d chunks "
+                 "together) every %d.", rep, cfg.start,
+                 stop if stop is not None else "last", sum(counts),
+                 len(parts), cfg.stride)
+    out = ""
+    for t, win in zip(parts, windows):
+        if win is None:
+            LOG.info("analyze: rep%d: %s is outside the window asked for and "
+                     "is not read.", rep, t.name)
+            continue
+        a, b, step = win
+        out += f"trajin {_rel(t, cfg.work)} {a} {b} {step}\n"
+    if not out:
+        # cpptraj with no `trajin` exits 0 and writes nothing (measured):
+        # without this the run would fail later saying the trajectory "was
+        # not generated", which does not point at the flag that caused it
+        raise PreflightError(
+            f"[analyze] --start-frame {cfg.start}"
+            + (f" / --stop-frame {cfg.stop}" if str(cfg.stop) != "last"
+               else "")
+            + f": that window leaves no frame of rep{rep}, which has "
+              f"{sum(counts)} frames in {len(parts)} chunks.")
+    return out
+
+
+def chunk_windows(counts: list, start: int, stop, stride: int) -> list:
+    """Window of each chunk -> [(start, stop, stride) | None], 1-based.
+
+    `counts` are the frames of each chunk and `start`/`stop` number the
+    frames of the replica as a whole (`stop=None` = to the end). The chunk
+    windows keep the GLOBAL stride lattice: with chunks of 95 frames and
+    stride 10 the second one starts at its frame 6, which is global frame
+    101, and not at its frame 1."""
+    total = sum(counts)
+    end = total if stop is None else min(int(stop), total)
+    out: list = []
+    offset = 0
+    for n in counts:
+        first, last = offset + 1, offset + n
+        base = max(int(start), first)
+        delta = (base - int(start)) % int(stride)
+        g0 = base + ((int(stride) - delta) % int(stride))
+        g1 = min(end, last)
+        out.append(None if g0 > g1 else (g0 - offset, g1 - offset,
+                                         int(stride)))
+        offset += n
+    return out
 
 
 def _resolve_site(cfg: AnaCfg) -> None:
@@ -730,6 +1017,29 @@ def netcdf_atoms(path: Path) -> int | None:
     return None
 
 
+def netcdf_frames(path: Path) -> int | None:
+    """How many frames a classic NetCDF trajectory has, from its header.
+
+    `numrecs` is the second 4-byte big-endian integer of the file (the same
+    header `netcdf_atoms` walks): the number of records, which in an AMBER
+    trajectory is the number of frames. A file left as STREAMING by an
+    interrupted write carries 0xFFFFFFFF there, and a file that is not classic
+    NetCDF (NetCDF-4/HDF5, .mdcrd) carries nothing: both come back None and
+    the caller falls back to the per-chunk behaviour, saying so."""
+    import struct
+    try:
+        with open(path, "rb") as fh:
+            head = fh.read(8)
+    except OSError:
+        return None
+    if len(head) < 8 or head[:3] != b"CDF" or head[3] not in (1, 2):
+        return None
+    (numrecs,) = struct.unpack_from(">I", head, 4)
+    if numrecs in (0, 0xFFFFFFFF):
+        return None
+    return int(numrecs)
+
+
 def _rel(p: Path, work: Path) -> str:
     """Path for a cpptraj .in: relative to the work dir when possible.
 
@@ -743,9 +1053,21 @@ def _rel(p: Path, work: Path) -> str:
         return str(p).replace("\\", "/")
 
 
-def _header(cfg: AnaCfg, *, with_ref: bool = True) -> str:
-    """Common header of the analysis .in files: stripped topology + reference."""
+def _header(cfg: AnaCfg, *, with_ref: bool = True,
+            extra_ref: bool = False) -> str:
+    """Common header of the analysis .in files: stripped topology + reference.
+
+    `extra_ref` adds the EXTERNAL structure of `--extra-ref` (F994), with its
+    own topology: `reference <filename> ... [parm <name> | parmindex <#>]`
+    (cpptraj.lyx, section `reference`). It goes under the tag
+    `XTAL_TAG` so that an `rms` can name it without depending on the order
+    the references were read in."""
     h = f"parm {_rel(cfg.strip_prmtop, cfg.work)}\n"
+    if extra_ref and cfg.extra_ref is not None:
+        parm = cfg.extra_ref_parm or cfg.extra_ref
+        h += (f"parm {_rel(parm, cfg.work)}\n"
+              f"reference {_rel(cfg.extra_ref, cfg.work)} "
+              f"parm {_rel(parm, cfg.work)} {XTAL_TAG}\n")
     if with_ref and cfg.ref is not None:
         h += f"reference {_rel(cfg.strip_ref, cfg.work)} [ini]\n"
     return h
@@ -756,6 +1078,32 @@ def _trajin_all(cfg: AnaCfg) -> str:
                    for i in range(1, cfg.n_reps + 1))
 
 
+#: COORDS set of `--rmsd-ref average` and tag of `--extra-ref` (F994)
+AVG_SET = "AVG"
+XTAL_TAG = "[xtal]"
+
+
 def _ref_tag(cfg: AnaCfg) -> str:
-    """How to refer to the reference in an 'rms' action."""
+    """How to refer to the reference in an 'rms' action.
+
+    This is the ALIGNMENT reference (PCA, clustering): the structure every
+    frame is put in the same frame of reference as. It does not follow
+    `--rmsd-ref`, which chooses what the RMSD is MEASURED against."""
     return "ref [ini]" if cfg.ref is not None else "first"
+
+
+def _rmsd_ref_tag(cfg: AnaCfg) -> str:
+    """How the `rms` of the rmsd analysis names its reference (F994).
+
+    cpptraj's reference keywords, verbatim from `help rms` of V7.6.2:
+    `first | reference | ref <name> | refindex <#> | previous | reftraj
+    <name>`. There is no `average` keyword: fitting to the average structure
+    is the two-pass `average crdset <name>` + `run` + `rms ref <name>`
+    documented in the `average` section, which is what `_average_pass`
+    emits."""
+    mode = getattr(cfg, "rmsd_ref", "start")
+    if mode == "average":
+        return f"ref {AVG_SET}"
+    if mode in ("first", "previous"):
+        return mode
+    return _ref_tag(cfg)

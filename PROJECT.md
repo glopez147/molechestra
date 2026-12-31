@@ -2296,6 +2296,46 @@ Verified with Xvfb on the GPU station driving the window by script (lists, greye
 fields, the assembled command) and on Windows by building the real window without
 showing it (seeds, dt, apo, command).
 
+**Catching up with the batches of 2026-12-30 (F1010-F1017).** The flags appear on
+their own (the window is generated from the parser); what does not is the
+intelligence. Measured against the real parser: 55 of the 78 options of `analyze`
+had no rule, and the three of `--gpu-screen` were offered in all 29 subcommands.
+- `--gpu-batch-size` / `--gpu-mem-limit`: only in `batch` and with `--gpu-screen`
+  on (nothing else reads them: `gpuscreen.plan`/`run` are called only by
+  `batch_cmd`). `--gpu-screen`: only with the GPU engine and not with
+  `--proteins-file`/`--proteins-dir` (F964). It is NOT greyed out by subcommand,
+  because `s05_dock` reads it to accept the poses of a grouped pass (F960).
+- **An option of `analyze` only applies if ITS analysis runs** (`s12_analyze`
+  dispatches `_ana_<name>` by `cfg.analyses`). The list is parsed by the
+  program's own code: the parse moved from `config._build_cfg` to
+  `analysis.constants.parse_analyses` and both call it. Which analysis reads
+  which option was read off the code; for the atom selections it is declared in
+  the table itself, `masks.MaskOpt.analyses`.
+- The per-algorithm clustering rules are **generated** from
+  `clustering.OPTIONS[].algorithms` (the hand-written ones said the same thing,
+  and nothing kept them that way), plus `--cluster-mass` ← `METRICS_WITH_MASS`
+  and the three sieve ones ← there being a sieve.
+- `gui.namespace()` + `gui.module_errors()`: the window hands what the fields
+  have to the program's OWN validators (`clustering.build`, `solvent.build`,
+  `imaging.build`, `masks.build`, `gpuscreen.check_flags`) and shows the first
+  line of the message, so an abort appears before launching and not after the
+  library has been prepared. Only three checks are restated, the ones that need
+  the analyses or the topology: `--keep-water` with mmgbsa, `--nc-groups`
+  without `--nc-distance`, `--stride` < 1.
+- `analyze` declares six argument groups and the window uses a named group of
+  the subcommand as a section: Essentials goes from 87 fields to 9.
+- Six fields opened empty because their help writes the default in a form
+  `default_from_help` cannot read ("'start' (default, ...)"): the value is now
+  read from the module that applies it (`clustering.DEFAULT_METRIC`,
+  `DEFAULT_LINKAGE`, `DEFAULT_ALGORITHM`, `FIT_MODES[0]`, `imaging.AUTO`,
+  `config.DEFAULT_RMSD_REF`). Untouched they are still not passed.
+- `gui._on(values, sub, dest)`: a rule asks whether what it hangs on APPLIES,
+  not only whether it has a value, so `--extra-ref-mask` does not survive a
+  greyed-out `--extra-ref`.
+- Looked at and deliberately left free: `--autoimage-mode` and
+  `--autoimage-moveanchor` do NOT depend on `--autoimage-anchor` (`imaging.line`
+  emits them next to a bare `autoimage`).
+
 ### 5.27 Automatic bonded heme b (2026-11-12)
 
 `metalsites.py` (detection) + `cofactors/published/metal/hemo-cys-4zf6/` +
@@ -3911,6 +3951,82 @@ files (`pairdist`, `loadpairdist`, `savepairdist`, `pwrecalc`), `clusterout`/`si
 `summarysplit`/`splitframe`, `assignrefs` and `drawgraph`.
 
 **Tests:** `tests/test_f940_clustering_options.py`.
+
+### 5.39 What every analysis is measured ON: water, imaging, masks and reference (2026-12-30, F982, F990-F996)
+
+**What there was.** Every cpptraj script of `analyze` began the same way -`autoimage`, `strip
+<solvent>`- and then wrote its masks out: `@CA,C,N` for the fits, `@CA` for the RMSF and the PCA,
+`&!@H=` for the heavy atoms. None of it could be reached from the console, and three of those
+decisions are scientific ones, not implementation details.
+
+**The water (F990).** `--keep-water all` keeps everything; `--keep-water N` keeps the N solvent
+molecules closest to `--keep-water-mask` (the whole solute by default) with the documented `closest
+<N> <mask> first`. **The default does not change**: the water and the box ions still go. What
+changes is that a study of the waters of the reaction -a bridging water, a water coordinated to a
+metal, the shell that has to be displaced- is now possible at all: on a stripped trajectory
+`watershell`, `closest`, `radial` against water, `density`, `volmap`, water-mediated hydrogen
+bonds, `spam`, `gist` and `diffusion` have nothing to read. `closest` keeps DIFFERENT molecules in
+each frame, so the ones kept are written to `analysis/data/closest_rep*.dat`. Refused together
+with MM/GBSA (GB is an implicit solvent: the waters would be counted twice).
+
+**The fingerprint (F991).** The stripped trajectory is a cache, and F294 is what happens when a
+cache is reused for a question it was not computed for. `strip_source` now carries the water choice
+and the imaging anchor; both return nothing when they are the ones that have always run, so the
+fingerprint of a default run is unchanged and nobody re-strips a finished analysis after updating.
+
+**The imaging anchor (F992).** cpptraj anchors `autoimage` on the entire first molecule and its
+manual says that for densely packed systems that "may not be appropriate", recommending "a small
+region which should lie near the center of your system ... in a protein dimer system one could
+choose a single residue that is near the center of the interface". `--autoimage-anchor auto`
+(default) leaves the bare command for a soluble single-molecule protein and, for a dimer or a
+bilayer, MEASURES the anchor: a one-frame pass with one `distance ... noimage` per protein residue
+against the PROTEIN, anchoring on the closest to its centre of mass, and refusing to choose one when
+the same pass shows the protein in pieces (F1000). `moveanchor` and `mode byvec` are offered
+(`--autoimage-moveanchor`, `--autoimage-mode`) and deliberately not turned on: the manual says they
+"may help", which is not a measurement.
+
+**The masks (F993, and it closes F982).** `molechestra/analysis/masks.py`, built like the clustering
+table of F940: `--fit-mask` (every fit), `--rmsf-mask`, `--pca-mask`, `--rmsd-atoms` (the RMSD
+without fitting) and `--contact-atoms`, with the defaults that were already running. "Heavy atom"
+is now `constants.HEAVY_ATOMS = "&!@/H"`, by ELEMENT and in ONE place that `masks.py`,
+`clustering.py` and `sitecheck.py` read: `@H=` is a name wildcard and also selected the mercury
+(`HG`), which was being dropped from the RMSD, the contacts and the clustering.
+
+**The reference (F994).** `--rmsd-ref start|average|first|previous` and `--extra-ref` (a crystal as
+one more series, with its own topology and mask). The average is the documented two-pass idiom
+(`average crdset` + `rms ref`), because cpptraj has no `rms ... average`.
+
+**Mass weighting (F995).** Criterion, written down and applied: every `rms` that FITS is
+mass-weighted and no `rms nofit` is -a fit defines a frame of reference and the physical one is
+that of the mass distribution (the Eckart frame); a measurement without fitting is a geometric
+distance. `radgyr` keeps its `mass` by definition. `main` already had `mass` on four of the six
+fits (RMSD, site, PCA, clustering) and not on the two of the RMSF, so **the only number that
+changes by default is the RMSF**. `--no-fit-mass` is not "the old behaviour": it turns the
+weighting off in all six. And because cpptraj's single `mass` keyword also weights the value it
+reports, `--fit-mask` with anything other than the backbone changes what the reported RMSD IS,
+which the MANUAL now says.
+
+**The frame window (F996).** `--start-frame`/`--stop-frame`/`--stride` now count over the whole
+replica and not over each chunk of `--chunk-ns`, keeping the phase of the stride across the cut;
+when the frame count cannot be read from the NetCDF header it falls back to the old behaviour with
+a warning instead of guessing.
+
+**Everything it ran on goes into `summary.json`** under `preparation` (water, anchor, masks,
+reference), for the same reason as `cluster_settings`: two runs with different water or a different
+fit mask produce tables that look identical side by side.
+
+**What the scientific review caught before the merge** (F998-F1001). (a) The `rms` against the
+external reference FITS, and it was emitted before every `nofit` series of the same script, which
+were therefore measured in the frame of the crystal: measured on CPPTRAJ V7.6.2, `complejo` went
+from 0.4148 to 0.4152 A with the reference being the system itself and from 0 to 32.29 A with it
+rotated 90 degrees. `nomod` fixes it. (b) Three sentences of this branch claimed more than the code
+did -what `mass` used to be (only the RMSF changes), what `--keep-water` enables (nothing on its
+own: no analysis of `analyze` reads the solvent, the flag gives you the trajectory to run cpptraj
+on) and where the measured anchor lands in a bilayer (not measured)- and all three were corrected.
+(c) The anchor is now measured against the protein with `noimage` and refuses to choose when the
+frame shows the protein in pieces. (d) Four silent holes around the new flags (`--extra-ref`
+without `rmsd`, `--keep-water N` larger than the solvent, `--stride 0`, a frame window that selects
+nothing) now abort with instructions.
 
 ## 6. Modes of operation
 

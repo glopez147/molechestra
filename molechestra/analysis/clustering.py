@@ -64,6 +64,7 @@ import logging
 from dataclasses import dataclass, field
 
 from ..errors import PreflightError
+from .constants import HEAVY_ATOMS
 
 LOG = logging.getLogger("molechestra")
 
@@ -617,8 +618,8 @@ def _check_mask_shape(mask: str, flag: str) -> str:
     """F948: a mask goes VERBATIM into the cpptraj command, which is parsed by
     blanks.
 
-    ':6 & !@H=' is therefore not one mask: cpptraj takes ':6' and a loose
-    '!@H=' means every heavy atom of the SYSTEM. And a mask that is empty
+    ':6 & !@/H' is therefore not one mask: cpptraj takes ':6' and a loose
+    '!@/H' means every heavy atom of the SYSTEM. And a mask that is empty
     after stripping leaves the `cluster` command without one, which cpptraj
     reads as ALL the atoms (measured on V7.6.2: `Metric: RMSD (all atoms)`,
     `Mask [*]`) - the 'backbone clustering' would be the whole system, under
@@ -634,8 +635,8 @@ def _check_mask_shape(mask: str, flag: str) -> str:
             f"[analyze] {flag} '{mask}': a cpptraj mask cannot carry blanks - "
             "the command is parsed by blanks, so only the first piece would "
             "be the mask and the rest would be read as other keywords.\n"
-            "  Write it without spaces: ':6&!@H=', '@CA,C,N', "
-            "':1-10,20&!@H='.")
+            "  Write it without spaces: ':6&!@/H', '@CA,C,N', "
+            "':1-10,20&!@/H'.")
     return clean
 
 
@@ -793,20 +794,21 @@ def announce(cl: ClusterCfg, *, n_ligands: int) -> None:
 def ligand_mask(cl: ClusterCfg, topo, resname: str) -> str:
     """Atoms of the LIGAND clustering.
 
-    By default its HEAVY atoms (`&!@H=`): the hydrogens add 3N coordinates
-    that only say how the methyls rotate and would dominate the RMSD without
-    saying anything about the pose."""
+    By default its HEAVY atoms (`constants.HEAVY_ATOMS`): the hydrogens add
+    3N coordinates that only say how the methyls rotate and would dominate
+    the RMSD without saying anything about the pose. The selection is by
+    ELEMENT (F982): `@H=` is a name wildcard and would drop a mercury."""
     if cl.mask:
         return cl.mask
     base = topo.mask_of_ligand(resname)
-    return base if cl.include_h else f"{base}&!@H="
+    return base if cl.include_h else f"{base}{HEAVY_ATOMS}"
 
 
 #: shortcuts of --cluster-bb-mask, appended to the mask of the protein
 BB_SHORTCUTS: dict[str, str] = {
     "ca": "@CA",                 # what `analyze` has always clustered
     "backbone": "@CA,C,N",       # the backbone of the RMSD fit
-    "heavy": "&!@H=",            # every heavy atom, side chains included
+    "heavy": HEAVY_ATOMS,        # every heavy atom, side chains included
 }
 
 

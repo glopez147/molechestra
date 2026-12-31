@@ -46,7 +46,7 @@ was in contact with at the start. The 10 % is the project decision of
 to have separated"); it has NO bibliographic source and none is claimed.
 
 WHAT A CONTACT IS. The one the `contacts` analysis already defines: cpptraj's
-`nativecontacts` action between heavy atoms (`!@H=`) at
+`nativecontacts` action between heavy atoms (`!@/H`, by element: F982) at
 `constants.LIG_CONTACT_DISTANCE`, ligand against protein + cofactor, with the
 native set taken from the reference (`ref [ini]` = the `.inpcrd`). Inventing a
 second cut-off would be inventing a second definition of contact. The ratio
@@ -75,7 +75,7 @@ import logging
 import re
 from pathlib import Path
 
-from .analysis.constants import LIG_CONTACT_DISTANCE
+from .analysis.constants import HEAVY_ATOMS, LIG_CONTACT_DISTANCE
 from .defaults import value
 
 LOG = logging.getLogger("molechestra")
@@ -238,7 +238,8 @@ def _script(work: Path, prmtop: Path, inpcrd: Path, rst: Path,
     # out + writecontacts + resout. Only the masks and the cut-off change.
     for rn, lig, env in blocks:
         d = f"{WORKDIR}/{rst.parent.name}_{rn}"
-        s += (f"nativecontacts name sc_{rn} {lig}&!@H= {env}&!@H= "
+        s += (f"nativecontacts name sc_{rn} {lig}{HEAVY_ATOMS} "
+              f"{env}{HEAVY_ATOMS} "
               f"byresidue distance {CONTACT_DISTANCE} ref [ini] \\\n"
               f"  out {d}.dat writecontacts {d}_natives.dat "
               f"resout {d}_res.dat\n")
@@ -377,7 +378,7 @@ def _replica_dirs(work: Path) -> list[Path]:
 
 def _criterion(inpcrd: Path | None) -> dict:
     return {
-        "contact": (f"cpptraj nativecontacts between heavy atoms (!@H=) "
+        "contact": (f"cpptraj nativecontacts between heavy atoms (!@/H) "
                     f"closer than {CONTACT_DISTANCE} A, byresidue; ligand "
                     f"against protein + cofactor, native set taken from the "
                     f"reference. The same definition as the `contacts` "

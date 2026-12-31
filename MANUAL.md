@@ -125,10 +125,16 @@ molechestra gui batch      # or with whichever subcommand you want
 ```
 
 - The subcommand is chosen at the top. The sections are on the left: first
-  **Essentials** (structure, SMILES, output, cofactor, stage range) and then one
-  per option group. The program's options appear, each with its help text
-  beside it. Deprecated ones (which the CLI accepts for compatibility) and
-  repeated shortcuts (`--gaff`, which is `--ff-ligand gaff`) are not shown.
+  **Essentials** (structure, SMILES, output, cofactor, stage range), then the
+  subcommand's own sections and then one per option group of the common ones.
+  `analyze`, which has more than seventy options of its own, comes in six:
+  *analyses and output*, *trajectory: frames, water and imaging*, *atoms
+  measured, fit and references*, *site, reaction and native contacts*,
+  *clustering of binding modes* and *PCA and MM/GBSA* — the same groups
+  `molechestra analyze --help` prints. The program's options appear, each with
+  its help text beside it. Deprecated ones (which the CLI accepts for
+  compatibility) and repeated shortcuts (`--gaff`, which is `--ff-ligand
+  gaff`) are not shown.
 - The fields come with **the program's defaults** already filled in and can be
   changed. When the help text describes the default instead of giving a value
   ("all of them", "the pipeline's"), the field is left empty: empty means the
@@ -147,6 +153,19 @@ molechestra gui batch      # or with whichever subcommand you want
   pocket; `--gamma-ln` without a Langevin thermostat; the RESP ones with
   `--am1bcc`; the salt ions with `--salt-mM 0`; the MCPB, GaMD and SLURM ones
   without their main option.
+- **In `analyze`, an option is greyed out when its analysis is not going to
+  run.** With `--analyses rmsd` the twenty-odd clustering ones go grey, and so
+  do `--rmsf-mask`, `--pca-modes` and the MM/GBSA ones; `--igb` and the rest of
+  MM/GBSA are grey with the default `--analyses all`, because MM/GBSA is
+  outside `all` and has to be asked for by name. Within the clustering, each
+  algorithm shows **its own** parameters: `--cluster-linkage` only with
+  `hieragglo`, `--cluster-minpoints`/`--cluster-kdist` only with `dbscan`, and
+  so on — the window reads the same table `analyze` validates against, so the
+  two cannot disagree. Of the grouped GPU screening, `--gpu-screen` is offered
+  only with `--dock-engine vina-gpu` and not with
+  `--proteins-file`/`--proteins-dir` (every protein is a different receptor),
+  and `--gpu-batch-size`/`--gpu-mem-limit` only in `batch` and with
+  `--gpu-screen` on, which is the only place that reads them.
 - **Defaults that depend on another option are recalculated on their own** as
   long as you do not touch them: changing `--replicas` makes `--seeds` show one
   seed per replica; with `--hmr`, `--dt` becomes 0.004; with `--no-cofactor`,
@@ -164,6 +183,14 @@ molechestra gui batch      # or with whichever subcommand you want
   `--to`, `--center-on xyz` without `--center-xyz`, a mandatory option left
   empty) is marked in red and blocks the run. The **search option** box filters
   by name or by help text.
+- **An abort you would only have seen hours later is shown now.** The window
+  does not re-check anything on its own: it hands what the fields have to the
+  program's own validators (the clustering, the solvent, the imaging and the
+  atom selections of `analyze`, and the flag check of `--gpu-screen`) and shows
+  the message they would print. So `--cluster-algorithm dbscan` without
+  `--cluster-minpoints`, `--keep-water` together with `--analyses mmgbsa`, a
+  mask with a blank in it or `--gpu-batch-size -5` block **Run** before the
+  preparation of a library costs an hour of sqm.
 - At the bottom you see, live, **the command that will be run**. Only what you
   changed goes in: whatever you leave alone keeps the default, exactly as if you
   had written the command without that option.
@@ -4058,13 +4085,198 @@ full `.nc` files. To redo everything from scratch, `--force`.
 topologies and each `mmgbsa/rep*/FINAL_RESULTS_MMPBSA.dat`) there is a
 `<file>.source.json` with what it was computed from: path, size and
 modification time of each `md.nc` chunk, of the prmtop and of the reference,
-plus the options that change it (solvent mask, `--stride`,
-`--start-frame`/`--stop-frame`, the MM/GBSA parameters). If anything differs,
+plus the options that change it (solvent mask, `--keep-water`, the autoimage
+anchor, `--stride`, `--start-frame`/`--stop-frame`, the MM/GBSA parameters).
+If anything differs,
 for example because the production was re-run in the same folder, that cache
 and everything built on it are redone, and the log says which file changed
 (`... is not reused: its source changed (rep1/md.nc size ... -> ...)`). Only the
 affected replicas are redone. A cache without its `.source.json` (made by an
 older molechestra) cannot be checked and is redone too, with a warning.
+
+### Keeping the water: `--keep-water`
+
+By default `analyze` **strips the water and the box ions** before anything
+else. That is right for the usual questions (RMSD, RMSF, PCA, binding modes),
+it is what every number published from this pipeline so far was measured on,
+and it is what makes the cache small: 95 % of the atoms are solvent.
+
+It is not right when **the water is part of the answer**. A water bridging the
+donor and the acceptor blocks the hydride transfer; a water completing the
+coordination of a metal is part of the site; the solvation shell of a ligand
+is what you pay to displace. On a stripped trajectory those questions are not
+approximate, they are impossible: `watershell`, `closest`, `radial` against
+water, `density`, `volmap`, water-mediated hydrogen bonds, `spam`, `gist` and
+`diffusion` have nothing to read.
+
+> **What `--keep-water` does and does not do.** It changes the trajectory in
+> `analysis/`, not the analyses. Every analysis molechestra runs today (`rmsd`,
+> `rmsf`, `pca`, `cluster`, `dist`, `hbonds`, `contacts`, `natcontacts`) is
+> written against explicit solute masks and does not read the solvent, so the
+> numbers it prints are the same with and without this flag. What you get is
+> `analysis/strip.prmtop` + `analysis/rep*_strip.nc` **with** water, imaged
+> and with the frame window already applied, to run the cpptraj analyses
+> molechestra does not wrap yet. For example:
+>
+> ```bash
+> cpptraj -p analysis/strip.prmtop <<'EOF'
+> trajin analysis/rep1_strip.nc
+> watershell :580 lower 3.4 upper 5.0 out shell.dat   # how many waters
+> hbond wat :1-577,580 solventdonor :WAT solventacceptor :WAT@O \
+>       solvout hb_solute_water.dat bridgeout bridges.dat
+> run
+> EOF
+> ```
+
+```bash
+# every water and ion stays (what diffusion or gist need)
+molechestra analyze -o systems/X --keep-water all
+
+# the 300 water molecules closest to the solute, frame by frame
+molechestra analyze -o systems/X --keep-water 300
+
+# the waters of the site: the 30 closest to the ligand
+molechestra analyze -o systems/X --keep-water 30 --keep-water-mask :LIG
+```
+
+| | What it keeps | What it costs |
+|---|---|---|
+| *(default)* | nothing: `strip` of water + box ions | the trajectory shrinks by whatever fraction of the atoms is solvent (in the small test system of F990, 13.4 MB → 202 KB) |
+| `--keep-water all` | everything | the cache is **the size of the production** (13.4 MB → 13.4 MB in that same test) |
+| `--keep-water N` | the `N` solvent molecules closest to `--keep-water-mask` (cpptraj `closest … first`) | a shell, at the size of a shell (20 waters: 202 KB → 274 KB) |
+
+Two things about `--keep-water N` that have to be said out loud:
+
+* **They are different molecules in each frame.** `closest` keeps the nearest
+  `N`, and which ones those are changes as the water exchanges. It is a
+  *solvation shell*, not a set of waters you can follow one by one. Which ones
+  were kept in each frame is written to `analysis/data/closest_rep*.dat` so
+  you can check. To follow a particular water, `--keep-water all`.
+* **It renumbers.** The box ions are stripped before `closest` and the
+  topology that comes out (`analysis/strip.prmtop`) has only the solute and
+  those `N` molecules. If molechestra could not build a name-based mask for the
+  ions it aborts instead of renumbering blindly, and tells you to use
+  `--keep-water all`.
+
+`--keep-water` is **refused together with MM/GBSA**: GB is an implicit solvent
+model, and the kept waters would go into the receptor of `ante-MMPBSA.py`,
+counting the solvation twice.
+
+How many waters is "the shell"? cpptraj's own answer is to measure it first:
+`watershell` counts how many molecules are within a cutoff of your solute, and
+the manual itself says it "is often used prior to the `closest` command in
+order to determine how many waters around a solute should be retained".
+
+### Where the imaging is anchored: `--autoimage-anchor`
+
+Every script starts with `autoimage`, which puts the molecules back inside the
+box. cpptraj anchors it on **the entire first molecule** by default, and its
+manual says that for very densely packed systems that "may not be
+appropriate", recommending instead "a small region which should lie near the
+center of your system — for example, in a protein dimer system one could
+choose a single residue that is near the center of the interface between the
+two monomers".
+
+molechestra prepares exactly those systems, so `--autoimage-anchor` defaults to
+`auto`:
+
+* **one soluble protein, one molecule** → the bare `autoimage`, which the
+  manual calls sufficient "for most cases". Nothing changed.
+* **a dimer (or a chain cut by `--on-gaps ter`), or a bilayer** → the anchor is
+  **measured**: an extra one-frame pass measures, for every protein residue,
+  the distance from the centre of mass of **the protein** (not of the whole
+  solute: the lipids of a bilayer would drag it to the middle of the box),
+  and anchors on the closest one. The console says which residue and why. It
+  is written to `analysis/data/anchor.dat` and reported in `summary.json`.
+  If in that frame the protein is not in one piece — the nearest residue
+  further from the centre of mass than the protein's own radius of gyration —
+  no anchor is chosen, the bare `autoimage` stays and the log says so.
+
+`--autoimage-anchor none` always uses cpptraj's; `--autoimage-anchor :212`
+anchors where you say. For condensed systems the manual also mentions
+`--autoimage-moveanchor` and `--autoimage-mode byvec`: they are offered and
+**not** turned on by default, because the manual says they "may help" and
+nobody has measured the two against each other here.
+
+### Which atoms each number is measured on
+
+Until now `@CA,C,N`, `@CA` and "heavy atoms" were written into the code. They
+are the defaults still, and now they are flags:
+
+| Flag | Default | Where it goes |
+|---|---|---|
+| `--fit-mask` | `backbone` = `@CA,C,N` | **every fit**: receptor RMSD, per-chain RMSD, site RMSD, the two passes of the RMSF, the alignment of the PCA and of the clustering |
+| `--rmsf-mask` | `ca` = `@CA` | `atomicfluct` (which fluctuation is reported) |
+| `--pca-mask` | `ca` = `@CA` | the covariance matrix and the projection |
+| `--rmsd-atoms` | `heavy` = `&!@/H` | the RMSD **without fitting**: ligand, cofactor, complex |
+| `--contact-atoms` | `heavy` = `&!@/H` | what counts as a contact (`contacts`, `natcontacts`) |
+
+Each takes `ca`, `backbone`, `heavy`, `all` or a cpptraj mask written out
+(no blanks in it: `:5&!@/H`, not `:5 & !@/H`, which cpptraj reads as two
+masks).
+
+> "Heavy atom" is `!@/H`, selected **by element**. It used to be `!@H=`, which
+> is a *name* wildcard — "whose name starts with H" — and therefore also
+> dropped a mercury (`HG`), a holmium or a hafnium from the RMSD, the contacts
+> and the clustering. For a system without one of those the numbers are
+> identical.
+
+**Mass weighting.** The criterion, applied everywhere: **a fit is
+mass-weighted, a measurement is not**. Fitting defines a frame of reference
+and the physical one is that of the mass distribution; an RMSD without fitting
+is a geometric distance and weighting it would make a ligand's RMSD depend on
+where its sulfur is. `radgyr` keeps its `mass` because the radius of gyration
+is defined with mass.
+
+Before this, four of the six fits (global RMSD, site RMSD, PCA, clustering)
+were already mass-weighted and the two passes of the RMSF were not, so **the
+only number that moves is the RMSF**: on a 20-residue test system by at most
+0.0008 Å (median 0.06 %), and on a real protein it has not been measured.
+`--no-fit-mass` turns the weighting off in **all six**, so it is not "the old
+behaviour" either: if you are comparing against a number from an earlier run,
+say which of the two you used.
+
+> One thing cpptraj makes impossible to separate: `rms … mass` weights **both
+> the superposition and the number it reports** — there is only one `mass`
+> keyword. So `--fit-mask` does not only change which atoms are superposed, it
+> changes what the reported RMSD *is*: `--fit-mask heavy` gives a
+> mass-weighted RMSD over the heavy atoms, not the same RMSD measured on more
+> atoms. With the default `@CA,C,N` (12.01, 12.01, 14.01) the weighting is
+> nearly uniform; with every heavy atom it is not.
+
+### Another reference: the average structure, or the crystal
+
+```bash
+# against the average structure of each replica (drift vs fluctuation)
+molechestra analyze -o systems/X --analyses rmsd --rmsd-ref average
+
+# the crystal as ONE MORE series, without touching the usual ones
+molechestra analyze -o systems/X --analyses rmsd --extra-ref 5G6R.pdb
+```
+
+`--rmsd-ref` takes `start` (the default: the structure of `--ref`, i.e. the
+starting point of the dynamics), `average`, `first` or `previous`. The average
+is cpptraj's documented two-pass idiom (`average crdset` + a second `rms …
+ref`), not a keyword of `rms`, and `analyze` writes both passes into the same
+`.in` file so you can read what was done.
+
+`--extra-ref FILE` adds the series `bb_xtal` and leaves the rest alone. An
+external structure has its **own numbering**: give its topology with
+`--extra-ref-parm` (not needed for a PDB or a mol2) and its mask with
+`--extra-ref-mask` when it does not match the system's.
+
+### The frame window is over the whole replica
+
+`--start-frame`, `--stop-frame` and `--stride` count over **the replica**, even
+when the production came in chunks (`md.001.nc`, `md.002.nc`, … of
+`--chunk-ns`). Until now they were applied to each chunk, so `--start-frame
+500` on a replica cut into five dropped 500 frames five times. The stride
+likewise keeps its phase across the cut.
+
+The window is **baked into the stripped trajectory**: changing it re-strips
+(the fingerprint notices) and every analysis afterwards reads that window. If
+the frame count of a chunk cannot be read from its NetCDF header, molechestra
+warns and falls back to the old per-chunk behaviour rather than guessing.
 
 ### Systems without a ligand
 
@@ -5740,9 +5952,21 @@ packmol-memgen with the counterions counted inside the concentration; run
 | `--analyses` | `all` | `rmsd,rmsf,pca,cluster,dist,hbonds,contacts` or `all`. **`mmgbsa` and `natcontacts` stay out of `all`**: you ask for them by name |
 | `--traj` | `rep*/md.nc` | Trajectories to analyse |
 | `--analysis-dir` | `<output>/analysis` | Where to leave the results |
-| `--stride` | `1` | Use 1 of every N frames |
-| `--start-frame` / `--stop-frame` | `1` / `last` | Frame range |
+| `--stride` | `1` | Use 1 of every N frames, over the whole replica |
+| `--start-frame` / `--stop-frame` | `1` / `last` | Frame window, counted over the whole replica (not per chunk). It is baked into the stripped trajectory |
 | `--ref` | `mini3.rst` | RMSD reference (`first` = first frame) |
+| `--keep-water` | — | Keep the solvent: `all`, or `N` = the N molecules closest to the solute (cpptraj `closest`, different molecules each frame). By default the water and the box ions are stripped |
+| `--keep-water-mask` | the whole solute | What the `N` closest waters are closest to (`:LIG`) |
+| `--autoimage-anchor` | `auto` | Region the `autoimage` centres on. `auto`: cpptraj's for a soluble single-chain system, a measured residue for a dimer or a membrane. Also `none` or a mask |
+| `--autoimage-mode` | cpptraj's (`bydist`) | `bydist` or `byvec` (the manual suggests it for condensed systems) |
+| `--autoimage-moveanchor` | — | Move the anchor point to the previous fixed molecule |
+| `--fit-mask` | `backbone` | Atoms of **every** fit (RMSD of the receptor and of the site, RMSF, PCA, clustering) |
+| `--rmsf-mask` / `--pca-mask` | `ca` / `ca` | Atoms of `atomicfluct` and of the covariance matrix |
+| `--rmsd-atoms` | `heavy` | Atoms of the RMSD without fitting (ligand, cofactor, complex) |
+| `--contact-atoms` | `heavy` | Atoms that count as a contact (changing it changes the definition of contact) |
+| `--no-fit-mass` | — | Do not mass-weight the fits. **It changes the numbers** |
+| `--rmsd-ref` | `start` | What the `rmsd` analysis is measured against: `start`, `average`, `first` or `previous` |
+| `--extra-ref` | — | An external structure (a crystal) as one more RMSD series, with `--extra-ref-parm` and `--extra-ref-mask` |
 | `--lig-resname` / `--cof-resname` | from the pipeline | Resnames in the topology |
 | `--reactive-pair` | — | `'FAD@N5:LIG@C7'` |
 | `--nac-cutoff` | `4.0` | Threshold (Å) for productive geometry |

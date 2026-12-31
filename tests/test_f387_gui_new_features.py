@@ -43,7 +43,10 @@ CASES = [
     ("flex_templates", {"flex_residues": None}, {"flex_residues": "A:69"}),
     # --extra-ligand: they describe the rest of the set
     ("extra_lig_reactive", {"extra_ligand": None}, {"extra_ligand": "CCO:ETH"}),
-    ("mmgbsa_extra_ligand", {"extra_ligand": None}, {"extra_ligand": "CCO:ETH"}),
+    # F1012 added the second half: energy.py is only reached through the
+    # mmgbsa analysis, which is outside 'all'
+    ("mmgbsa_extra_ligand", {"extra_ligand": None},
+     {"extra_ligand": "CCO:ETH", "analyses": "all,mmgbsa"}),
     # "proportion of each --membrane lipid"
     ("membrane_ratio", {"membrane": None}, {"membrane": "POPC:POPE"}),
     # "Required with --restraint/--restraints-file"
@@ -97,8 +100,11 @@ def test_f387_every_option_whose_help_names_another_one_was_looked_at(parser):
     import re
 
     subs = gui.subparsers(parser)
+    # F1010: it used to name '--dock-engine' and nothing else, so the help of
+    # --gpu-batch-size ("only --gpu-screen: ...") went past the guard. Any
+    # 'only --<flag>' counts now.
     pattern = re.compile(r"(?:only with|needs|requires|required with|"
-                         r"with --metal-sites|only --dock-engine)", re.I)
+                         r"with --metal-sites|only --[a-z0-9-]+)", re.I)
     #: their help names another option, but they do NOT depend on it being set
     FREE = {
         "center_on", "keep_waters", "dock_engine", "no_ligand", "chains",

@@ -6,6 +6,9 @@ thresholds.
 
 from __future__ import annotations
 
+import re
+
+from ..errors import PreflightError
 from ..resnames import ANALYSIS_IONS, BOX_WATER
 from ..defaults import value
 
@@ -25,6 +28,41 @@ EXTRA = ("mmgbsa", "natcontacts")
 #: natcontacts) either give one series per ligand already or do not look at the
 #: ligand at all.
 SINGLE_LIGAND_ANALYSES = ("dist", "hbonds", "contacts", "mmgbsa")
+
+
+def parse_analyses(asked: str | None) -> tuple[list[str], set[str]]:
+    """`--analyses` -> (the analyses that will run, the ones named one by one).
+
+    'all' expands only to ANALYSES; those of EXTRA have to be named, but they
+    can be combined ('all,mmgbsa'). The order is the canonical one, which is
+    the order `s12_analyze` runs them in.
+
+    It lives here, and not inside `config._build_cfg` where it was written, so
+    that the window (`gui.py`) can ask the SAME question before launching:
+    every analysis option is greyed out when the analysis that reads it is not
+    going to run, and a window that parsed the list its own way would grey out
+    the wrong ones (F1012).
+    """
+    wanted: set[str] = set()
+    by_name: set[str] = set()          # asked for one by one (not through 'all')
+    for tok in re.split(r"[,\s]+", (asked or "all").strip().lower()):
+        if not tok:
+            continue
+        if tok in ("all", "todos", "todo"):
+            wanted.update(ANALYSES)
+        elif tok in ANALYSES or tok in EXTRA:
+            wanted.add(tok)
+            by_name.add(tok)
+        else:
+            raise PreflightError(
+                f"[analyze] analysis '{tok}' does not exist. Options: "
+                f"{', '.join(ANALYSES)}, or 'all'.\n"
+                f"  Outside 'all' (they have to be asked for by name): "
+                f"{', '.join(EXTRA)}.")
+    analyses = [x for x in ANALYSES + EXTRA if x in wanted]  # canonical order
+    if not analyses:
+        raise PreflightError("[analyze] --analyses ended up empty.")
+    return analyses, by_name
 
 #: default cut-off of the cpptraj nativecontacts action ("distance cut-off
 #: (7.0 Ang. default)", `help nativecontacts`, cpptraj V7.6.2 of AmberTools 26).
@@ -50,6 +88,19 @@ NC_DISTANCE_CPPTRAJ = 7.0
 #: (every heavy atom at 4.6-5.5 A) comes out `left` at 4.5 A and `in_site` at
 #: 5.0 A. There the cut-off IS the criterion (scientific review 2026-11-28).
 LIG_CONTACT_DISTANCE = 4.5
+
+#: what "heavy atom" means, in ONE place (F982, F993).
+#:
+#: It used to be `&!@H=` everywhere: the RMSD of the complex, of the ligand,
+#: of the cofactor and of the site, `nativecontacts`, the equilibration site
+#: check and the clustering. `@H=` is a NAME wildcard -"whose name starts
+#: with H"-, not an element, so it also selects the atoms whose AMBER name
+#: begins with H and are not hydrogen: HG (mercury, which `resnames.py` lists
+#: among the ions), HO, HF, HE. Measured on cpptraj V7.6.2: renaming one atom
+#: of residue 5 to `HG`, `!@H=` leaves 8 heavy atoms and `!@/H` leaves 9 -the
+#: mercury-; without renaming, the two give the same 116. `@/<element>` is
+#: the element selection cpptraj documents, and it is what is emitted now.
+HEAVY_ATOMS = "&!@/H"
 
 #: resnames that are NOT solute (usual solvent and ions), from molechestra.resnames.
 #: IONS also carries the usual crystal metals (MG, CA, ZN): for the analysis

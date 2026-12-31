@@ -123,8 +123,8 @@ def test_f420_the_choice_decides_which_one_is_measured(tmp_path, monkeypatch):
     from molechestra.analysis import calculations
     txt = _scripts(cfg, calculations._ana_contacts, monkeypatch)
     # the contacts are those of ETH (:7), not those of LIG (:6)
-    assert "nativecontacts :7&!@H=" in txt
-    assert "nativecontacts :6&!@H=" not in txt
+    assert "nativecontacts :7&!@/H" in txt
+    assert "nativecontacts :6&!@/H" not in txt
 
 
 def test_f420_the_main_ligand_can_be_chosen_and_nothing_changes(
@@ -135,7 +135,7 @@ def test_f420_the_main_ligand_can_be_chosen_and_nothing_changes(
     cfg = _two(work, "--analyze-ligand", "LIG")
     from molechestra.analysis import calculations
     txt = _scripts(cfg, calculations._ana_contacts, monkeypatch)
-    assert "nativecontacts :6&!@H=" in txt
+    assert "nativecontacts :6&!@/H" in txt
     assert "rep1_contacts_res.dat" in txt and "_res_ETH" not in txt
 
 
@@ -181,7 +181,7 @@ def test_f421_an_excluded_ligand_is_not_the_site_nor_the_analyte(
     from molechestra.analysis import calculations
     # the single-ligand analyses are those of LIG only
     cont = _scripts(cfg, calculations._ana_contacts, monkeypatch)
-    assert "nativecontacts :6&!@H=" in cont and ":7&!@H= :1-4" not in cont
+    assert "nativecontacts :6&!@/H" in cont and ":7&!@/H :1-4" not in cont
 
 
 def test_f421_an_excluded_ligand_keeps_its_rmsd_and_its_clustering(
@@ -305,7 +305,7 @@ def test_f422_each_gives_one_contacts_series_per_ligand(tmp_path, monkeypatch):
     assert cfg.analytes == ["LIG", "ETH"]
     from molechestra.analysis import calculations
     txt = _scripts(cfg, calculations._ana_contacts, monkeypatch)
-    assert "nativecontacts :6&!@H=" in txt and "nativecontacts :7&!@H=" in txt
+    assert "nativecontacts :6&!@/H" in txt and "nativecontacts :7&!@/H" in txt
     # the main one keeps the historic names; the other one carries its resname
     assert "rep1_contacts_res.dat" in txt
     assert "rep1_contacts_res_ETH.dat" in txt

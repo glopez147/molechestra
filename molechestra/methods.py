@@ -1508,6 +1508,65 @@ CLUSTER_REPORTED = ("clusters", "linkage", "epsilon", "minpoints", "maxit",
                     "savenreps", "sieveseed", "sieve_restore", "repsilon")
 
 
+#: the `preparation` values a default run writes: saying them adds nothing
+PREP_DEFAULTS = {"autoimage": "autoimage", "fit_mask": "@CA,C,N",
+                 "rmsf_mask": "@CA", "pca_mask": "@CA",
+                 "rmsd_atoms": "&!@/H", "contact_atoms": "&!@/H",
+                 "rmsd_reference": "start"}
+
+
+def _preparation_sentence(prep: dict, es: bool) -> str:
+    """What the trajectory the analyses read was made of (F990-F995).
+
+    Only what DIFFERS from the usual preparation. The default -water and box
+    ions stripped, bare `autoimage`, backbone fit, CA fluctuation, heavy-atom
+    RMSD- is the one described in the methods of the protocol; a run that
+    departs from it is measuring something else and has to say so."""
+    if not prep:
+        return ""
+    bits_es, bits_en = [], []
+    water = str(prep.get("keep_water") or "")
+    if water and not water.startswith("stripped"):
+        bits_es.append(f"el solvente NO se elimino ({water})")
+        bits_en.append(f"the solvent was NOT stripped ({water})")
+    for key, label_es, label_en in (
+            ("autoimage", "el imaging", "imaging"),
+            ("fit_mask", "los atomos del ajuste", "the fit atoms"),
+            ("rmsf_mask", "los atomos del RMSF", "the RMSF atoms"),
+            ("pca_mask", "los atomos del PCA", "the PCA atoms"),
+            ("rmsd_atoms", "los atomos del RMSD sin ajuste",
+             "the atoms of the RMSD without fitting"),
+            ("contact_atoms", "los atomos de los contactos",
+             "the contact atoms"),
+            ("rmsd_reference", "la referencia del RMSD",
+             "the RMSD reference")):
+        v = prep.get(key)
+        if v and v != PREP_DEFAULTS.get(key):
+            bits_es.append(f"{label_es}: {v}")
+            bits_en.append(f"{label_en}: {v}")
+    # ALWAYS said, in both directions: mass-weighted superposition is not
+    # the default of the field (in GROMACS `covar -mwa` is opt-in), so a
+    # methods section that only mentions it when it is turned OFF leaves the
+    # reader to assume the other one (scientific review, 2026-12-30)
+    if prep.get("fits_mass_weighted") is False:
+        bits_es.append("los ajustes NO se pesaron por masa")
+        bits_en.append("the fits were NOT mass-weighted")
+    elif prep.get("fits_mass_weighted") is True:
+        bits_es.append("las superposiciones se pesaron por masa")
+        bits_en.append("the superpositions were mass-weighted")
+    if prep.get("extra_reference"):
+        bits_es.append(f"referencia externa adicional: "
+                       f"{prep['extra_reference']}")
+        bits_en.append(f"additional external reference: "
+                       f"{prep['extra_reference']}")
+    if not bits_es:
+        return ""
+    return (("Los analisis se midieron asi: " + "; ".join(bits_es) + ".")
+            if es else
+            ("The analyses were measured as follows: "
+             + "; ".join(bits_en) + "."))
+
+
 def _cluster_sentence(cs: dict, es: bool) -> str:
     """One sentence saying WHICH clustering produced the tables.
 
@@ -1608,6 +1667,16 @@ def _sec_analysis(d: Data, P: list, cite, es: bool, cited) -> None:
         cs = d.analysis.get("cluster_settings") if "cluster" in done else None
         if cs:
             P.append(_cluster_sentence(cs, es))
+
+        # F990-F995: what the analysis was measured ON. Only said when it is
+        # NOT the usual one: a methods section that repeats the default of
+        # every run adds noise, but a trajectory that KEPT its water, or one
+        # imaged around another anchor, or a fit on other atoms, is another
+        # measurement and the reader cannot tell from the numbers.
+        prep = d.analysis.get("preparation") or {}
+        s = _preparation_sentence(prep, es)
+        if s:
+            P.append(s)
 
         nc = d.analysis.get("natcontacts") if "natcontacts" in done else None
         if nc:

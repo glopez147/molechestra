@@ -1162,7 +1162,7 @@ def test_fit_on_the_site_comes_AFTER_the_nofit_ones(tmp_path,
     s = saved["02_rmsd_rep1"]
 
     assert "rms sitio first :2-3,5-6@CA,C,N mass" in s
-    assert "rms ligando_sitio first :10&!@H= nofit" in s
+    assert "rms ligando_sitio first :10&!@/H nofit" in s
     assert "rep1_rmsd_site.dat" in s
     # order: the global fit, then the nofit ones, and only at the end the local
     # one

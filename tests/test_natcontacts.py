@@ -168,7 +168,7 @@ def test_the_in_file_uses_the_reference_and_heavy_atoms(tmp_path, monkeypatch):
     assert sorted(s) == ["09_natcontacts_rep1", "09_natcontacts_rep2"]
     t = s["09_natcontacts_rep1"]
     assert "reference " in t
-    assert "nativecontacts name natc :1-3&!@H= :10-11&!@H= byresidue" in t
+    assert "nativecontacts name natc :1-3&!@/H :10-11&!@/H byresidue" in t
     assert "distance 7.0" in t and "resoffset 3" in t and "ref [ini]" in t
     assert "writecontacts" in t and "resout" in t
     assert "rep1_natcont.dat" in t

@@ -370,13 +370,13 @@ def test_f942_nofit_can_be_asked_for_the_backbone_too(tmp_path, monkeypatch):
 # --------------------------------------------------------------------------- #
 def test_f943_the_ligand_is_heavy_atoms_by_default(tmp_path, monkeypatch):
     lig = _cluster_line(_script(_cfg(_system(tmp_path)), monkeypatch))
-    assert ":6&!@H=" in lig
+    assert ":6&!@/H" in lig
 
 
 def test_f943_hydrogens_can_be_included(tmp_path, monkeypatch):
     cfg = _cfg(_system(tmp_path), "--cluster-include-h")
     lig = _cluster_line(_script(cfg, monkeypatch))
-    assert "crdset CRD :6 " in lig and "&!@H=" not in lig
+    assert "crdset CRD :6 " in lig and "&!@/H" not in lig
 
 
 def test_f943_an_explicit_ligand_mask_is_used_verbatim(tmp_path, monkeypatch):
@@ -390,14 +390,14 @@ def test_f943_an_explicit_ligand_mask_with_two_ligands_aborts(tmp_path):
     be a copy of the first with another name."""
     with pytest.raises(PreflightError) as e:
         _cfg(_system(tmp_path), "--extra-ligand", "CCO:ETH",
-             "--analyze-ligand", "each", "--cluster-mask", ":6&!@H=")
+             "--analyze-ligand", "each", "--cluster-mask", ":6&!@/H")
     assert "--cluster-mask" in str(e.value)
 
 
 def test_f943_the_backbone_mask_has_shortcuts(tmp_path, monkeypatch):
     for asked, expected in (("ca", "@CA"),
                             ("backbone", "@CA,C,N"),
-                            ("heavy", "&!@H=")):
+                            ("heavy", "&!@/H")):
         cfg = _cfg(_system(tmp_path / asked), "--cluster-backbone",
                    "--cluster-bb-mask", asked)
         bb = _cluster_line(_script(cfg, monkeypatch), "CBB")
@@ -633,10 +633,10 @@ def test_f947_the_report_says_the_table_is_not_the_whole_trajectory():
 
 
 def test_f948_a_mask_with_spaces_aborts(tmp_path):
-    """cpptraj splits the command on blanks: ':6 & !@H=' is not one mask, and
-    a loose '!@H=' means every heavy atom of the SYSTEM."""
+    """cpptraj splits the command on blanks: ':6 & !@/H' is not one mask, and
+    a loose '!@/H' means every heavy atom of the SYSTEM."""
     with pytest.raises(PreflightError, match="--cluster-mask"):
-        _cfg(_system(tmp_path), "--cluster-mask", ":6 & !@H=")
+        _cfg(_system(tmp_path), "--cluster-mask", ":6 & !@/H")
 
 
 def test_f948_an_empty_backbone_mask_aborts(tmp_path):
@@ -661,7 +661,7 @@ def test_f949_a_negative_distance_aborts(tmp_path):
 def test_f949_a_ligand_mask_without_a_ligand_aborts(tmp_path):
     with pytest.raises(PreflightError, match="--cluster-mask"):
         _cfg(_no_lig(tmp_path), "--no-ligand", "--cluster-backbone",
-             "--cluster-mask", ":6&!@H=")
+             "--cluster-mask", ":6&!@/H")
 
 
 def test_f949_the_sieve_of_the_summary_is_always_a_number(tmp_path):

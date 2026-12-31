@@ -13,7 +13,7 @@ from typing import TYPE_CHECKING
 
 from .. import convergence as cv
 from .. import report
-from . import clustering
+from . import clustering, imaging, masks, solvent
 from .energy import _summarise_mmgbsa, mmgbsa_runs
 from .summary import (
     _cluster_noise,
@@ -51,6 +51,18 @@ def _summarize(cfg: AnaCfg, done: list[str]) -> dict:
         "start_frame": cfg.start,
         "stop_frame": cfg.stop,
         "reference": str(cfg.ref) if cfg.ref else "first frame",
+        # F990-F995: what every one of these numbers was measured ON. The
+        # same reason as `cluster_settings`: a trajectory with its water, one
+        # imaged around another anchor or one fitted on another mask is
+        # another measurement, and read side by side they look identical.
+        "preparation": {
+            **solvent.settings(cfg.water, cfg.topo),
+            **imaging.settings(cfg.image),
+            **masks.settings(cfg.masks),
+            "rmsd_reference": cfg.rmsd_ref,
+            **({"extra_reference": str(cfg.extra_ref)}
+               if cfg.extra_ref else {}),
+        },
         "analyses": done,
         # F461: was the ligand still in the site when production started? It
         # goes into summary.json as well, not only into the prose: a verdict a
@@ -204,7 +216,7 @@ def _summarize(cfg: AnaCfg, done: list[str]) -> dict:
         # how 'native' was defined: without this Q cannot be reproduced or cited
         res["natcontacts"] = {
             "groups": [_mask(g) for g in cfg.nc_groups],
-            "atoms": "heavy",
+            "atoms": cfg.masks.contact_atoms or "every atom",
             "distance": cfg.nc_distance,
             "resoffset": (cfg.nc_resoffset if cfg.nc_resoffset is not None
                           else "cpptraj default"),
@@ -950,6 +962,52 @@ def _extra_cluster_tables(res: dict) -> list[str]:
     return L
 
 
+def _preparation_lines(prep: dict) -> list[str]:
+    """What the analyses were measured ON, when it is not the usual thing.
+
+    Only what DIFFERS from the default preparation (F990-F995). Writing the
+    defaults of every run into every report is noise; a run that kept its
+    water, or was imaged around another anchor, or fitted on other atoms, is
+    another measurement and the tables do not show it."""
+    if not prep:
+        return []
+    out = []
+    water = str(prep.get("keep_water") or "")
+    if water and not water.startswith("stripped"):
+        out.append(f"- **Solvent kept**: {water}")
+        if prep.get("keep_water_warning"):
+            out.append(f"  - {prep['keep_water_warning']}")
+    if prep.get("autoimage", "autoimage") != "autoimage":
+        out.append(f"- Imaging: `{prep['autoimage']}`"
+                   + (f" ({prep['autoimage_anchor_reason']})"
+                      if prep.get("autoimage_anchor_reason") else ""))
+    for key, label, default in (("fit_mask", "Fit atoms", "@CA,C,N"),
+                                ("rmsf_mask", "RMSF atoms", "@CA"),
+                                ("pca_mask", "PCA atoms", "@CA"),
+                                ("rmsd_atoms", "RMSD atoms (nofit)", "&!@/H"),
+                                ("contact_atoms", "Contact atoms", "&!@/H")):
+        if prep.get(key) and prep[key] != default:
+            out.append(f"- {label}: `{prep[key]}`")
+    if prep.get("fits_mass_weighted") is False:
+        out.append("- The fits are **not** mass-weighted (`--no-fit-mass`)")
+    if prep.get("rmsd_reference", "start") != "start":
+        # the line above says which structure --ref gave; with --rmsd-ref it
+        # is NOT what the rmsd series were measured against, and the two read
+        # as a contradiction unless this says what each one is for
+        what = {"average": "the average structure of each replica",
+                "first": "the first frame of each replica",
+                "previous": "the previous frame"}.get(
+                    prep["rmsd_reference"], prep["rmsd_reference"])
+        out.append(f"- The `rmsd` series are measured against {what} "
+                   f"(`--rmsd-ref {prep['rmsd_reference']}`); the reference "
+                   f"above is still what the binding site, the native "
+                   f"contacts, the PCA and the clustering use")
+    if prep.get("extra_reference"):
+        out.append(f"- Extra reference (series `bb_xtal`): "
+                   f"`{Path(prep['extra_reference']).name}`")
+    return out
+
+
 def _ligand_choice_lines(res: dict) -> list[str]:
     """Which ligand of the set each single-ligand number is about, and which
     one was left out (F420/F421).
@@ -1008,10 +1066,11 @@ def _markdown(cfg: AnaCfg, res: dict) -> str:
         L.append(f"- Frames analysed per replica: {fpr} "
                  f"(stride {res['stride']}, frames "
                  f"{res.get('start_frame', 1)} to "
-                 f"{res.get('stop_frame', 'last')} of each trajectory)")
+                 f"{res.get('stop_frame', 'last')} of each replica)")
     L.append(f"- RMSD reference: `{Path(res['reference']).name}`"
              if res["reference"] != "first frame"
              else "- RMSD reference: first frame of each replica")
+    L += _preparation_lines(res.get("preparation") or {})
     t = res["topology"]
     L.append(f"- Protein: `{t['protein_mask']}` ({t['n_protein_res']} "
              f"residues, {t['n_chains']} chain(s))")

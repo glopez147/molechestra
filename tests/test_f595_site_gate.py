@@ -171,7 +171,7 @@ def test_f595_a_ligand_that_left_stops_that_production_only(tmp_path):
     s = (work / "site_check" / "site_gate_rep2.in").read_text()
     assert "reference SYS.inpcrd [ini]" in s
     assert "trajin rep2/eq5.rst" in s
-    assert f"nativecontacts name sc_ETH :{ETH}&!@H=" in s
+    assert f"nativecontacts name sc_ETH :{ETH}&!@/H" in s
     # the log says what was measured, the value, the threshold, its source and
     # what to do
     assert "LEFT THE SITE" in log
@@ -377,7 +377,7 @@ def test_f595_the_gate_uses_the_f461_criterion(tmp_path, monkeypatch):
                          inpcrd=work / "SYS.inpcrd", cpptraj="cpptraj")
     assert res["verdict"] == "left" and res["decision"] == "stopped"
     # the environment of F461: protein + cofactor, the same input
-    assert f":{ETH}&!@H= :1-4,5&!@H=" in seen["site_gate_rep1"]
+    assert f":{ETH}&!@/H :1-4,5&!@/H" in seen["site_gate_rep1"]
     assert res["criterion"] == sitecheck._criterion(work / "SYS.inpcrd")
     _fake(monkeypatch, 1.0)
     res = sitecheck.gate(work, config=conf, rep="rep1",
