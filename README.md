@@ -125,7 +125,7 @@ There are also utilities outside the chain:
 
 | Subcommand | What it does |
 |------------|--------------|
-| **`gui`**  | **a basic window** (Linux) with every option and its default; it builds the command and runs it in the terminal exactly as if you had typed it. The CLI does not change |
+| **`gui`**  | **a basic window** (Linux) with every option and its default; it builds the command and runs it in the terminal exactly as if you had typed it. The CLI does not change. Options that would be ignored are greyed out (an `analyze` option whose analysis is not going to run, a clustering parameter of another algorithm), and the program's own validators run **before** launching, so an abort shows up now and not hours later |
 | `install`  | installs everything automatic and lists what must be downloaded by hand |
 | `doctor`   | toolchain diagnosis (exit 2 if something mandatory is missing) |
 | `pockets`  | runs fpocket and shows the pockets with their centre and suggested box |
@@ -850,6 +850,52 @@ to carry on.
 > folders one by one. `batch --run` is the same thing chained to the
 > preparation.
 
+#### A whole library on the GPU (`--gpu-screen`)
+
+The default docking engine is AutoDock Vina on the CPU (`--dock-engine
+vina-cpu`): it is the one the project's docking validation was done with.
+`--dock-engine vina-gpu` uses the AutoDock-Vina-GPU 2.1 binary instead, which is
+much faster but has to be compiled by hand and has **not** been re-validated
+(MANUAL.md, "The docking engine").
+
+Docking thousands of ligands one process at a time wastes most of that GPU:
+every process rebuilds the receptor grids and reloads the OpenCL context.
+`--gpu-screen` prepares every substrate up to `recprep`, docks them in **one
+invocation of the binary per batch**, and then carries on from `dock` as usual:
+
+```bash
+molechestra batch --smiles-file library.smi --structure prot.cif \
+    --cofactor-resname FAD --cof-reactive N5 --center-atom N5 \
+    --dock-engine vina-gpu --gpu-screen \
+    --box 20,20,20 --dock-preset screen \
+    -o screening --to dock --continue-on-error
+```
+
+| Flag | Default | What for |
+|------|---------|----------|
+| `--gpu-screen` | off | dock the library in groups (opt-in) |
+| `--gpu-batch-size` | `200` (chosen, not measured) | ligands per invocation; the binary writes the poses only at the end, so a batch that dies is lost |
+| `--gpu-mem-limit` | the machine's `MemAvailable` | host RAM budget in MiB; each invocation's peak is measured with GNU `/usr/bin/time -v` and later batches shrink to fit |
+
+What to know before using it:
+
+- **Inside one invocation the ligands share the random stream**, so a pose
+  docked in a batch is not bit-identical to the same ligand docked alone with
+  the same `--seed`. The size of that difference was measured on one system and
+  one ligand only (±0.02 kcal/mol, n = 12); every batch leaves a
+  `manifest.json` so a result can be attributed.
+- **Everything in a batch shares one receptor, one centre and one box**:
+  different boxes, receptors or `--pockets 2` abort with instructions (fix the
+  box for everybody with `--box X,Y,Z`), and `--proteins-file`/`--proteins-dir`
+  is refused (run one `batch --gpu-screen` per protein).
+- **A ligand that cannot go into a batch is not lost** (at the compiled
+  kernel's limits, `MAX_NUM_OF_ATOMS 130` / `MAX_NUM_OF_LIG_TORSION 48`, or
+  with a ring the engine cannot read): it is named
+  before anything runs and the `dock` stage docks it on its own.
+- A grouped pose is reused only if the receptor, box, parameters, binary,
+  kernels, seed, **the ligand itself** and the batch composition are the same;
+  `--force` re-docks.
+
 ## 5.2 Stopping after the docking and choosing the pose by hand
 
 The automatic criterion (`--select-by distance`) picks the pose that leaves the
@@ -1341,9 +1387,9 @@ system was prepared with** (from `state.json`) and the RMSD reference
 | `rmsd` | receptor (backbone, **with** fitting) + ligand and cofactor (**without** fitting, in the protein frame) + complex + radius of gyration + **the ligand referred to the binding site** (`--site-radius`, 5 Å by default) |
 | `rmsf` | per-residue fluctuation (CA) with respect to the **average** structure |
 | `pca` | covariance of the CAs, eigenvalues, % of variance over the TOTAL variance, per-frame projections (`pca_projection.dat`, which the PC1–PC2 landscape is plotted from) and the modes in NMD format for VMD/NMWiz |
-| `cluster` | ligand binding modes (`nofit`, hieragglo) + a representative PDB; `--cluster-backbone` adds the protein one |
+| `cluster` | ligand binding modes (by default `nofit`, hieragglo; the algorithm is chosen, see below) + a representative PDB; `--cluster-backbone` adds the protein one |
 | `dist` | reactive distance + % of the time below `--nac-cutoff` (4.0 Å) |
-| `hbonds` | ligand↔protein and cofactor↔protein hydrogen bonds |
+| `hbonds` | ligand↔protein and cofactor↔protein hydrogen bonds; donors and acceptors are N and O **by element**, so atom names from any parameter set work |
 | `contacts` | residues within 4.5 Å of the ligand |
 | `mmgbsa` | **outside `all`**: MM/GBSA with MMPBSA.py. See below |
 
@@ -1355,6 +1401,48 @@ copy).
 **The expensive step is cached.** Stripping the solvent (95 % of the atoms) is
 done once and kept in `analysis/rep*_strip.nc`; asking for another analysis
 afterwards does not re-read the full `.nc` files. `--force` redoes everything.
+The cache records what it was built from (trajectory chunks, topology,
+reference and the options that change it) and is redone on its own when any of
+that changes.
+
+### What each analysis is measured on
+
+The defaults are the ones every published number of this pipeline was measured
+with; each is now a flag (all of them in MANUAL.md, `analyze` options):
+
+| Flag | Default | What it changes |
+|------|---------|-----------------|
+| `--keep-water` | strip water + box ions | `all` keeps every water; `N` keeps the `N` molecules closest to `--keep-water-mask` (different molecules each frame). For the cpptraj analyses that need the solvent (`watershell`, water bridges, `gist`…); refused with MM/GBSA |
+| `--autoimage-anchor` | `auto` | where `autoimage` is centred: cpptraj's default for one soluble chain, a **measured** central residue for a dimer or a bilayer; or `none` / a mask |
+| `--fit-mask` | `backbone` (`@CA,C,N`) | the atoms of **every** fit (RMSD, site RMSD, RMSF, PCA, clustering) |
+| `--rmsf-mask` / `--pca-mask` | `ca` | the atoms of the fluctuation and of the covariance matrix |
+| `--rmsd-atoms` / `--contact-atoms` | `heavy` (`!@/H`, by element) | RMSD without fitting; what counts as a contact |
+| `--no-fit-mass` | fits mass-weighted | turns the weighting off in every fit (it changes the numbers) |
+| `--rmsd-ref` | `start` | also `average`, `first` or `previous` |
+| `--extra-ref FILE` | — | a crystal (or any structure) as one more RMSD series |
+
+`--start-frame`, `--stop-frame` and `--stride` count over **the whole
+replica**, also when the production came in chunks (`--chunk-ns`).
+
+### Choosing the clustering
+
+By default `cluster` runs cpptraj's own default, hierarchical agglomerative
+with average linkage on the ligand's heavy atoms, without fitting. Ask for
+another with `--cluster-algorithm`:
+
+| Algorithm | What it does | Its own options |
+|-----------|--------------|-----------------|
+| `hieragglo` *(default)* | always returns the number you ask for | `--clusters` or `--cluster-epsilon`, `--cluster-linkage` |
+| `kmeans` | cheapest on long trajectories | `--clusters` (mandatory), `--cluster-kseed`, `--cluster-maxit` |
+| `dbscan` | finds how many clusters there are and labels the rest as noise | `--cluster-minpoints` + `--cluster-epsilon` (choose them first with `--cluster-kdist`) |
+| `dpeaks` | density peaks (Rodriguez & Laio) | `--cluster-epsilon`, then `--cluster-choosepoints` |
+
+A parameter of another algorithm **aborts** (cpptraj would ignore it silently).
+`--cluster-metric` takes `rms`, `srmsd` (symmetry-corrected), `dme` or `qrmsd`;
+the last two cannot tell *where* a ligand sits, so they abort unless you ask for
+`--cluster-fit fit`. Random sieving gets a fixed seed (`--cluster-sieve-seed
+42`), and `--cluster-silhouette`, `--cluster-pop-vs-time` and
+`--cluster-avgout` add diagnostics.
 
 **What it leaves** in `<output>/analysis/`:
 
@@ -1375,13 +1463,18 @@ Implementation details that matter:
 
 - **`autoimage` before `strip`**: if the solute crossed the box edge it has to
   be reassembled with the box information, which is lost once the water is
-  thrown away.
+  thrown away. In a dimer or a bilayer it is anchored on a measured central
+  residue (written to `analysis/data/anchor.dat`), as cpptraj's manual advises.
 - **The `.dat` files are read in Python, not with `awk`**: with an `es_*`
   locale, `awk` reads the comma as a decimal separator and truncates the values.
   The scripts also force `LC_ALL=C`.
 - **The cpptraj log is inspected**: cpptraj returns exit 0 even when an action
   fails, so a badly written mask would leave an empty `.dat` and the analysis
   would "finish fine". It is stopped with an error that says which mask failed.
+  The tables cpptraj says it wrote are read too: a `nan` aborts, and so does a
+  negative value where it cannot be true (`rms`, `radgyr`, `atomicfluct`,
+  `distance`, `molsurf`…, where a failed action leaves `-1.0000`); a table of
+  all zeros is a warning.
 - **The PCA variance percentage is normalised by the TOTAL variance** (the trace
   of the covariance, obtained as Σ RMSF² over the same atoms; the identity was
   verified numerically against cpptraj). `diagmatrix vecs N` only returns N of
@@ -1672,13 +1765,17 @@ molechestra/
   cofactor_aliases.py # the same cofactor under all its names (RCSB CCD)
   reactions.py        # --reaction: reactive atoms and the NAC criterion
   dockparams.py       # docking presets + convergence measurement
+  dockengines.py      # --dock-engine: Vina on the CPU or Vina-GPU 2.1
+  gpuscreen.py        # --gpu-screen: one Vina-GPU invocation per batch of ligands
   batch.py  pool.py   # several substrates; N proteins x M substrates
   modes.py  redock.py  crossdock.py   # binding modes and docking validation
   # dynamics and analysis
   run_md.py  continue_md.py  gamd.py  export.py
   restart.py          # Amber restarts: reading them and checking the topology
-  s12_analyze.py  analisis/        # 'analyze' (topology, cpptraj, calculations,
-  convergence.py  mmgbsa.py  report.py   #   energy, summary, report, gamd_rw)
+  s12_analyze.py  analysis/        # 'analyze' (topology, cpptraj, calculations,
+                      #   masks, solvent, imaging, clustering, fingerprint,
+                      #   energy, summary, report, gamd_rw)
+  convergence.py  mmgbsa.py  report.py
   # publishing
   envinfo.py  methods.py  bundle.py
   templates/          # mini/heat/eq/md .in + run_replicas.sh (parameterisable)
